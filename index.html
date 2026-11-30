@@ -1332,7 +1332,8 @@ function tapIndex(i){
   if(S.tab==="add" || S.noteOpen){
     saveRecentSearch(p.n);
     S.form.place=p;
-    S.form.cat=p.cat||getRestoCat(p.n,p.type,p.priceLunch,p.cuisine);
+    S.form.cat = p.cat || getRestoCat(p.n, p.type, p.priceLunch, p.cuisine);
+    S.form.cuisine = CUISINE_CAT_MAP[p.cat] ? p.cat : (p.cuisine || "");
     render();
   } else {
     S.sel=p;
@@ -1497,7 +1498,8 @@ function place(p){
 function openNoteWithPlace(){
   if(!S.sel) return;
   S.form.place = S.sel;
-  S.form.cat = S.sel.cat || getRestoCat(S.sel.n, S.sel.type, S.sel.priceLunch, S.sel.cuisine);
+  S.form.cat = p.cat || getRestoCat(p.n, p.type, p.priceLunch, p.cuisine);
+  S.form.cuisine = CUISINE_CAT_MAP[p.cat] ? p.cat : (p.cuisine || "");
   S.noteOpen = true;
   S.prevTab = S.tab;
   renderNoteSheet();
@@ -1708,7 +1710,7 @@ function send(){var f=S.form,p=f.place;if(!p||!f.note){alert("Choisis un resto e
 if(!S.fdb){alert("Pas de connexion.");return}
 var priv=f.vis==="lg",tls=tlsOf();if(priv&&!tls.length){alert("Sélectionne au moins une ligue.");return}
 var cleanSt=(f.st||[]).slice(0, MAX_STICKERS);
-var r={uid:S.uid,pseudo:S.pseudo,col:S.col||"",pid:p.pid,resto:p.n,addr:p.a||"",note:f.note,cat:f.cat||p.cat||getRestoCat(p.n,p.type,p.priceLunch,p.cuisine),cuisine:p.cuisine||"",avis:(f.avis||"").trim(),photo:f.photo||"",gPhoto:p.gPhoto||"",st:cleanSt,leagues:priv?tls.slice():S.leagues.slice(),mode:f.mode==="deliv"?"deliv":"place",ts:Date.now()};
+var r={uid:S.uid,pseudo:S.pseudo,col:S.col||"",pid:p.pid,resto:p.n,addr:p.a||"",note:f.note,cat:f.cat||p.cat||getRestoCat(p.n,p.type,p.priceLunch,p.cuisine),cuisine: f.cuisine || p.cuisine || "",avis:(f.avis||"").trim(),photo:f.photo||"",gPhoto:p.gPhoto||"",st:cleanSt,leagues:priv?tls.slice():S.leagues.slice(),mode:f.mode==="deliv"?"deliv":"place",ts:Date.now()};
 if(num(p.lat)&&num(p.lng)){r.lat=p.lat;r.lng=p.lng}if(priv)r.pub=false;
 
 var promise;
