@@ -3507,13 +3507,13 @@ function ntTog(i){
   updateNoteSheetBody();
 }
 function ntCat(k){S.form.cat=k;updateNoteSheetBody()}
+function ntCuisine(k){S.form.cuisine=(S.form.cuisine===k?"":k);updateNoteSheetBody()}
 function ntVis(v){S.form.vis=v;updateNoteSheetBody()}
 function ntLg(c){var t=tlsOf().slice(),i=t.indexOf(c);if(i>-1)t.splice(i,1);else t.push(c);S.form.tls=t;updateNoteSheetBody()}
 
 function ntForm(){
   var f=S.form,p=f.place;
   f.st=(f.st||[]).slice(0,MAX_STICKERS);
-  var allCat=Object.assign({},STYLE_CAT_MAP,CUISINE_CAT_MAP);
   var h='<div class="nt-rest"><div class="nt-th" style="'+ntBg(p)+'">'+(p.gPhoto?'':esc((p.n||"?").charAt(0).toUpperCase()))+'</div><div class="nt-cm"><div class="nt-cn"><span class="t">'+esc(p.n)+'</span>'+dot(p)+'</div><div class="nt-ca">'+esc(p.a||"Adresse non renseignée")+'</div></div>'+
     '<button class="nt-chg" onclick="S.form.place=null;render()">Changer</button></div>';
   h+='<div class="nt-stars"><div id="rt" class="rate" onpointerdown="rdown(event)" onpointermove="rmove(event)" onpointerup="rup(event)" onpointercancel="rup(event)">'+rcells(f.note)+'</div><div id="rl" class="nt-rl">'+rlabel(f.note)+'</div></div>';
@@ -3522,9 +3522,14 @@ function ntForm(){
   h+='<div class="nt-sec"><h4>Photo <small>optionnelle</small></h4>'+(f.photo
     ?'<div class="nt-ph"><img src="'+f.photo+'"><button onclick="removePhoto()">'+nti("x")+'</button></div>'
     :'<label class="nt-up"><input type="file" accept="image/*" onchange="handlePhoto(event)" style="display:none">'+nti("camera")+' Ajouter une photo</label>')+'</div>';
-  h+='<div class="nt-sec"><h4>Catégorie</h4><div class="nt-row">'+Object.keys(allCat).map(function(k){
-    return '<button class="nt-chip '+((f.cat||"trad_low")===k?"on":"")+'" onclick="ntCat(\''+k+'\')">'+(STYLE_CAT_MAP[k]?'<span class="dot-badge" style="background:'+STYLE_CAT_MAP[k].color+'"></span>':'')+esc(allCat[k].label)+'</button>';
+    h+='<div class="nt-sec"><h4>Catégorie</h4><div class="nt-row">'+Object.keys(STYLE_CAT_MAP).map(function(k){
+    return '<button class="nt-chip '+((f.cat||"trad_low")===k?"on":"")+'" onclick="ntCat(\''+k+'\')"><span class="dot-badge" style="background:'+STYLE_CAT_MAP[k].color+'"></span>'+esc(STYLE_CAT_MAP[k].label)+'</button>';
   }).join("")+'</div></div>';
+
+  h+='<div class="nt-sec"><h4>Style de cuisine <small>optionnel</small></h4><div class="nt-row">'+Object.keys(CUISINE_CAT_MAP).map(function(k){
+    return '<button class="nt-chip '+(f.cuisine===k?"on":"")+'" onclick="ntCuisine(\''+k+'\')">'+esc(CUISINE_CAT_MAP[k].label)+'</button>';
+  }).join("")+'</div></div>';
+
   h+='<div class="nt-sec"><h4>Stickers <small>'+f.st.length+'/'+MAX_STICKERS+'</small></h4><div class="nt-wrap">'+stk().map(function(s,i){
     return '<button class="nt-chip '+(f.st.indexOf(s)>-1?"on":"")+'" onclick="ntTog('+i+')">'+esc(s)+'</button>';
   }).join("")+'</div></div>';
