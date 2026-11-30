@@ -973,13 +973,16 @@ function rc(x, showR){
 }
 
 function editReview(i){var x=S.rvl[i];if(!x||!x._id)return;
+var initCat = STYLE_CAT_MAP[x.cat] ? x.cat : "trad_low";
+var initCuisine = x.cuisine || (CUISINE_CAT_MAP[x.cat] ? x.cat : "");
 S.form={
-  place:{pid:x.pid,n:x.resto,a:x.addr||"",lat:x.lat||null,lng:x.lng||null,cat:x.cat||"trad_low",cuisine:x.cuisine||""},
+  place:{pid:x.pid,n:x.resto,a:x.addr||"",lat:x.lat||null,lng:x.lng||null,cat:initCat,cuisine:initCuisine},
   note:x.note,
   st:x.st?x.st.slice(0, MAX_STICKERS):[],
   vis:x._p?"lg":"pub",
   tls:x._p?[x._lg]:[],
-  cat:x.cat||"trad_low",
+  cat:initCat,
+  cuisine:initCuisine,
   mode:x.mode||"place",
   avis:x.avis||"",
   photo:x.photo||"",
