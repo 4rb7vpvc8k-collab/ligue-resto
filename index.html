@@ -522,6 +522,25 @@ html.dark-mode .nt-chip.on,body.dark-mode .nt-chip.on{background:#F4F1E9;color:#
 .nt-hint{font-size:13px;opacity:.6;margin-top:10px;line-height:1.4}
 .nt-f{display:block;margin-bottom:10px}
 .nt-sheet .nt-in{width:100%;border:0;background:rgba(127,127,127,.15);border-radius:18px;padding:16px;font:inherit;font-size:16px;color:inherit;margin:0 0 10px}
+@keyframes bellyWiggle {
+  0%, 100% { transform: rotate(-14deg); }
+  50% { transform: rotate(14deg); }
+}
+.belly-loader-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 36px 16px;
+  color: var(--mut);
+  font-size: 14px;
+}
+.belly-wiggle {
+  display: inline-flex;
+  animation: bellyWiggle 0.9s ease-in-out infinite;
+}
+
 </style>
 
 
