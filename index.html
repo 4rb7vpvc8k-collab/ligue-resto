@@ -525,10 +525,10 @@ html.dark-mode .nt-chip.on,body.dark-mode .nt-chip.on{background:#F4F1E9;color:#
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
 }
-@keyframes steamRise {
-  0% { opacity: 0; transform: translateY(4px); }
-  50% { opacity: 1; }
-  100% { opacity: 0; transform: translateY(-7px); }
+@keyframes bellyCoinSpin {
+  0% { transform: rotateY(0deg); }
+  50% { transform: rotateY(180deg); }
+  100% { transform: rotateY(360deg); }
 }
 .belly-loader-wrap {
   display: flex;
@@ -536,20 +536,18 @@ html.dark-mode .nt-chip.on,body.dark-mode .nt-chip.on{background:#F4F1E9;color:#
   align-items: center;
   justify-content: center;
   min-height: calc(100vh - 150px);
-  gap: 12px;
+  gap: 14px;
   padding: 24px 16px;
   color: var(--mut);
   font-size: 15px;
   font-weight: 600;
+  perspective: 500px;
 }
-.belly-cloche {
-  animation: clocheLift 1.3s ease-in-out infinite;
+.belly-coin {
+  display: inline-flex;
+  transform-style: preserve-3d;
+  animation: bellyCoinSpin 1.6s ease-in-out infinite;
 }
-.belly-steam {
-  animation: steamRise 1.3s ease-in-out infinite;
-}
-.belly-steam.s2 { animation-delay: .22s; }
-.belly-steam.s3 { animation-delay: .44s; }
 
 </style>
 
@@ -2403,17 +2401,14 @@ return h+'<div class="lr" onclick="S.sub=\'rest\';render()" style="margin-top:14
 
 function loadv(){
   return '<div class="belly-loader-wrap">' +
-    '<svg viewBox="0 0 80 80" width="96" height="96">' +
-      '<path class="belly-steam s1" d="M30 22c0-4 3-5 3-9" fill="none" stroke="#E5B83F" stroke-width="2.6" stroke-linecap="round"/>' +
-      '<path class="belly-steam s2" d="M40 19c0-4 3-5 3-9" fill="none" stroke="#E5B83F" stroke-width="2.6" stroke-linecap="round"/>' +
-      '<path class="belly-steam s3" d="M50 22c0-4 3-5 3-9" fill="none" stroke="#E5B83F" stroke-width="2.6" stroke-linecap="round"/>' +
-      '<g class="belly-cloche">' +
-        '<circle cx="40" cy="27" r="3.6" fill="#E5B83F"/>' +
-        '<path d="M18 50a22 22 0 0 1 44 0Z" fill="#E5B83F"/>' +
-      '</g>' +
-      '<rect x="13" y="53" width="54" height="4.5" rx="2.2" fill="currentColor" opacity=".8"/>' +
-    '</svg>' +
-    '<div>On dresse la table…</div>' +
+    '<div class="belly-coin">' +
+      '<svg viewBox="0 0 80 80" width="92" height="92">' +
+        '<circle cx="40" cy="40" r="34" fill="#E5B83F"/>' +
+        '<circle cx="40" cy="40" r="29" fill="none" stroke="#192A3A" stroke-width="1.5" opacity=".25"/>' +
+        '<path d="M33 25v10a3 3 0 0 0 6 0V25M36 25v30M45 25v30" fill="none" stroke="#192A3A" stroke-width="3.2" stroke-linecap="round"/>' +
+      '</svg>' +
+    '</div>' +
+    '<div>On cherche les pépites…</div>' +
   '</div>';
 }
 
