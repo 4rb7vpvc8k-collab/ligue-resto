@@ -525,11 +525,9 @@ html.dark-mode .nt-chip.on,body.dark-mode .nt-chip.on{background:#F4F1E9;color:#
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
 }
-@keyframes ticketPrint {
-  0% { clip-path: inset(0 0 100% 0); transform: translateY(-8px); opacity: 0.4; }
-  45% { clip-path: inset(0 0 0 0); transform: translateY(0); opacity: 1; }
-  85% { clip-path: inset(0 0 0 0); transform: translateY(0); opacity: 1; }
-  100% { clip-path: inset(0 0 100% 0); transform: translateY(8px); opacity: 0.2; }
+@keyframes cupFill {
+  0%, 100% { transform: translateY(72%); }
+  50% { transform: translateY(15%); }
 }
 .belly-loader-wrap {
   display: flex;
@@ -543,33 +541,24 @@ html.dark-mode .nt-chip.on,body.dark-mode .nt-chip.on{background:#F4F1E9;color:#
   font-size: 15px;
   font-weight: 600;
 }
-.belly-ticket {
-  width: 78px;
+.belly-fill-cup {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  border-radius: 22px;
+  border: 3px solid #E5B83F;
+  overflow: hidden;
+  background: rgba(127,127,127,.08);
+}
+.belly-fill-water {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: -20%;
+  height: 110%;
   background: #E5B83F;
-  color: #192A3A;
-  border-radius: 10px 10px 4px 4px;
-  padding: 12px 11px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  box-shadow: 0 8px 20px rgba(0,0,0,.18);
-  animation: ticketPrint 1.8s ease-in-out infinite;
-}
-.belly-ticket-line {
-  height: 5px;
-  border-radius: 99px;
-  background: rgba(25,42,58,.35);
-}
-.belly-ticket-line.w80 { width: 80%; }
-.belly-ticket-line.w55 { width: 55%; }
-.belly-ticket-line.w90 { width: 92%; }
-.belly-ticket-total {
-  height: 7px;
-  width: 50%;
-  align-self: flex-end;
-  border-radius: 99px;
-  background: #192A3A;
-  margin-top: 3px;
+  border-radius: 40%;
+  animation: cupFill 1.8s ease-in-out infinite;
 }
 
 </style>
@@ -2424,15 +2413,13 @@ return h+'<div class="lr" onclick="S.sub=\'rest\';render()" style="margin-top:14
 
 function loadv(){
   return '<div class="belly-loader-wrap">' +
-    '<div class="belly-ticket">' +
-      '<div class="belly-ticket-line w80"></div>' +
-      '<div class="belly-ticket-line w55"></div>' +
-      '<div class="belly-ticket-line w90"></div>' +
-      '<div class="belly-ticket-total"></div>' +
+    '<div class="belly-fill-cup">' +
+      '<div class="belly-fill-water"></div>' +
     '</div>' +
-    '<div>Édition de la carte…</div>' +
+    '<div>Ça mijote…</div>' +
   '</div>';
 }
+
 
 
 function welcome(){var up=S.wm==="up";
