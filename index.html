@@ -532,14 +532,14 @@ html.dark-mode .nt-chip.on,body.dark-mode .nt-chip.on{background:#F4F1E9;color:#
 .belly-coin{position:relative;width:56px;height:56px;perspective:600px}
 .belly-coin-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:bellyCoinSpin 2.4s cubic-bezier(.45,.05,.55,.95) infinite}
 .belly-coin-edge{position:absolute;inset:0;border-radius:50%;background:#192A3A}
-.belly-coin-face{position:absolute;inset:0;border-radius:50%;background:#E5B83F;border:2.5px solid #192A3A;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;align-items:center;justify-content:center}
+.belly-coin-face{position:absolute;inset:0;border-radius:50%;background:linear-gradient(145deg,#F0CE62 0%,#E5B83F 55%,#D5A72D 100%);border:2.5px solid #192A3A;box-shadow:inset 2px 3px 5px rgba(255,255,255,.35),inset -2px -3px 5px rgba(0,0,0,.12);backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;align-items:center;justify-content:center}
 .belly-coin-face svg{width:100%;height:100%}
 .belly-coin-front{transform:translateZ(1.5px)}
 .belly-coin-back{transform:rotateY(180deg) translateZ(1.5px)}
-.belly-shadow{position:absolute;left:50%;bottom:-16px;width:36px;height:8px;margin-left:-18px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.45),rgba(0,0,0,0) 70%);animation:bellyShadow 2.4s ease-in-out infinite}
+.belly-shadow{position:absolute;left:50%;bottom:-16px;width:36px;height:8px;margin-left:-18px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.4),rgba(0,0,0,0) 70%);animation:bellyShadow 2.4s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.belly-coin-inner{animation-duration:6s}}
-</style>
 
+</style> 
 
 
 </head>
@@ -2390,17 +2390,18 @@ return h+'<div class="lr" onclick="S.sub=\'rest\';render()" style="margin-top:14
 
 function loadv(){
   var navy='#192A3A';
-  var ring='<circle cx="40" cy="40" r="33" fill="none" stroke="'+navy+'" stroke-width="1.2" opacity=".3"/>';
+  var ring='<circle cx="40" cy="40" r="32" fill="none" stroke="'+navy+'" stroke-width="1.1" opacity=".35"/>'+
+           '<circle cx="40" cy="40" r="29.5" fill="none" stroke="#fff" stroke-width=".8" opacity=".35"/>';
   // Face avant (affichée en premier) : B avec deux barres verticales, comme une monnaie
   var B='M27.5 25h14.6c6 0 9.6 2.8 9.6 7 0 3.3-2.2 5.6-5.4 6.4 4 .8 6.6 3.4 6.6 7.2 0 4.8-4.1 8.4-10.4 8.4H27.5V25Zm6.2 4.9v6h7.4c2.5 0 4.1-1.2 4.1-3 0-1.9-1.6-3-4.1-3h-7.4Zm0 10.6v6.7H42c2.9 0 4.6-1.3 4.6-3.4 0-2.2-1.7-3.3-4.6-3.3h-8.3Z';
-  var front='<svg viewBox="0 0 80 80">'+ring+
-    '<path d="'+B+'" fill="'+navy+'" fill-rule="evenodd"/>'+
-    '<path d="M34 16.5v7M41 16.5v7M34 55.5v7M41 55.5v7" fill="none" stroke="'+navy+'" stroke-width="2.6" stroke-linecap="round"/></svg>';
-  // Face arrière : fourchette et couteau
-  var back='<svg viewBox="0 0 80 80">'+ring+
-    '<g transform="translate(-2 0)" fill="none" stroke="'+navy+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'+
-    '<path d="M27 21v9.5c0 3.8 2.2 5.8 5 5.8s5-2 5-5.8V21M32 21v15.5M32 36.5V59"/>'+
-    '<path d="M50.5 21c4.8 2 6.6 7.6 6.6 15.6h-6.6zM50.5 36.6V59" fill="'+navy+'"/></g></svg>';
+  var ticks='M34 16.5v7M41 16.5v7M34 55.5v7M41 55.5v7';
+  var fork='M27 21v9.5c0 3.8 2.2 5.8 5 5.8s5-2 5-5.8V21M32 21v15.5M32 36.5V59';
+  var knife='M50.5 21c4.8 2 6.6 7.6 6.6 15.6h-6.6zM50.5 36.6V59';
+  // gravure : une fine couche claire sous la couche bleu marine donne un léger relief
+  function engB(c,o,dy){return '<g transform="translate(0 '+dy+')" stroke="'+c+'" stroke-opacity="'+o+'" stroke-width="2.6" stroke-linecap="round"><path d="'+B+'" fill="'+c+'" fill-opacity="'+o+'" fill-rule="evenodd" stroke="none"/><path d="'+ticks+'" fill="none"/></g>';}
+  function engF(c,o,dy){return '<g transform="translate(-2 '+dy+')" fill="none" stroke="'+c+'" stroke-opacity="'+o+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+fork+'"/><path d="'+knife+'" fill="'+c+'" fill-opacity="'+o+'"/></g>';}
+  var front='<svg viewBox="0 0 80 80">'+ring+engB('#fff','.35','.8')+engB(navy,'1','0')+'</svg>';
+  var back='<svg viewBox="0 0 80 80">'+ring+engF('#fff','.35','.8')+engF(navy,'1','0')+'</svg>';
   return '<div class="belly-loader-wrap">' +
     '<div class="belly-stage">' +
       '<div class="belly-coin"><div class="belly-coin-inner">' +
@@ -2415,6 +2416,7 @@ function loadv(){
     '<div>On cherche les pépites…</div>' +
   '</div>';
 }
+
 function welcome(){var up=S.wm==="up";
 return '<div class="card strict"><div class="seg"><button class="chip '+(!up?"on":"")+'" onclick="S.wm=\'in\';render()">Connexion</button><button class="chip '+(up?"on":"")+'" onclick="S.wm=\'up\';render()">Inscription</button></div>'+(up?'<input id="wps" placeholder="Ton pseudo unique" value="'+esc(S.pseudo)+'">':'')+'<input id="wem" type="email" placeholder="E-mail"><input id="pw" type="password" placeholder="Mot de passe"><button class="btn" onclick="wSubmit()">'+(up?"Créer mon compte":"Se connecter")+'</button>'+(up?'':'<button class="back" onclick="resetPw()">Mot de passe oublié ?</button>')+'</div><div style="text-align:center"><button class="back" onclick="S.guest=true;render()">Continuer sans compte</button></div>'}
 function onb(){return '<h2>Bienvenue '+esc(S.pseudo)+' 👋</h2><div class="card strict"><div class="sub">📍 Position :</div>'+(S.loc?'<div class="sub">✅ Activée</div>':'<button class="btn" onclick="getLoc()">Activer</button>')+'<input id="odp" placeholder="Département ou ville" value="'+esc(S.dept)+'" oninput="S.dept=this.value"><button class="btn" onclick="onbDone()">Continuer</button><button class="back" onclick="S.dept=\'\';onbDone()">Passer</button></div>'}
