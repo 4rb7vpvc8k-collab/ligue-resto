@@ -525,10 +525,10 @@ html.dark-mode .nt-chip.on,body.dark-mode .nt-chip.on{background:#F4F1E9;color:#
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
 }
-@keyframes bellyCoinSpin {
-  0% { transform: rotateY(0deg); }
-  50% { transform: rotateY(180deg); }
-  100% { transform: rotateY(360deg); }
+@keyframes bellyStarSpin {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.08); }
+  100% { transform: rotate(360deg) scale(1); }
 }
 .belly-loader-wrap {
   display: flex;
@@ -541,12 +541,10 @@ html.dark-mode .nt-chip.on,body.dark-mode .nt-chip.on{background:#F4F1E9;color:#
   color: var(--mut);
   font-size: 15px;
   font-weight: 600;
-  perspective: 500px;
 }
-.belly-coin {
+.belly-star-spin {
   display: inline-flex;
-  transform-style: preserve-3d;
-  animation: bellyCoinSpin 1.6s ease-in-out infinite;
+  animation: bellyStarSpin 2.2s cubic-bezier(.4, 0, .2, 1) infinite;
 }
 
 </style>
@@ -2401,11 +2399,9 @@ return h+'<div class="lr" onclick="S.sub=\'rest\';render()" style="margin-top:14
 
 function loadv(){
   return '<div class="belly-loader-wrap">' +
-    '<div class="belly-coin">' +
-      '<svg viewBox="0 0 80 80" width="92" height="92">' +
-        '<circle cx="40" cy="40" r="34" fill="#E5B83F"/>' +
-        '<circle cx="40" cy="40" r="29" fill="none" stroke="#192A3A" stroke-width="1.5" opacity=".25"/>' +
-        '<path d="M33 25v10a3 3 0 0 0 6 0V25M36 25v30M45 25v30" fill="none" stroke="#192A3A" stroke-width="3.2" stroke-linecap="round"/>' +
+    '<div class="belly-star-spin">' +
+      '<svg viewBox="0 0 80 80" width="90" height="90">' +
+        '<path d="M40 12l8.6 17.4L67.8 32 54 45.4l3.3 19.1L40 55.4l-17.3 9.1L26 45.4 12.2 32l19.2-2.6Z" fill="#E5B83F"/>' +
       '</svg>' +
     '</div>' +
     '<div>On cherche les pépites…</div>' +
