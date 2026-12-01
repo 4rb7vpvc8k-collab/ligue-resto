@@ -525,18 +525,20 @@ html.dark-mode .nt-chip.on,body.dark-mode .nt-chip.on{background:#F4F1E9;color:#
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
 }
-@keyframes crossSpin {
-  0% { transform: rotate(0deg); }
-  50% { transform: rotate(180deg); }
-  100% { transform: rotate(360deg); }
+@keyframes cardShuffle1 {
+  0%, 100% { transform: translate(0, 0) rotate(-6deg); z-index: 3; }
+  33% { transform: translate(14px, -6px) rotate(8deg); z-index: 1; }
+  66% { transform: translate(-12px, -4px) rotate(-12deg); z-index: 2; }
 }
-@keyframes barStretch {
-  0%, 100% { transform: scaleX(0.55); }
-  50% { transform: scaleX(1.1); }
+@keyframes cardShuffle2 {
+  0%, 100% { transform: translate(12px, -4px) rotate(8deg); z-index: 2; }
+  33% { transform: translate(-12px, -4px) rotate(-12deg); z-index: 3; }
+  66% { transform: translate(0, 0) rotate(-6deg); z-index: 1; }
 }
-@keyframes barStretchVert {
-  0%, 100% { transform: rotate(90deg) scaleX(1.1); }
-  50% { transform: rotate(90deg) scaleX(0.55); }
+@keyframes cardShuffle3 {
+  0%, 100% { transform: translate(-12px, -4px) rotate(-12deg); z-index: 1; }
+  33% { transform: translate(0, 0) rotate(-6deg); z-index: 2; }
+  66% { transform: translate(14px, -6px) rotate(8deg); z-index: 3; }
 }
 .belly-loader-wrap {
   display: flex;
@@ -544,32 +546,36 @@ html.dark-mode .nt-chip.on,body.dark-mode .nt-chip.on{background:#F4F1E9;color:#
   align-items: center;
   justify-content: center;
   min-height: calc(100vh - 150px);
-  gap: 16px;
+  gap: 18px;
   padding: 24px 16px;
   color: var(--mut);
   font-size: 15px;
   font-weight: 600;
 }
-.belly-cross-loader {
+.belly-deck {
   position: relative;
-  width: 74px;
-  height: 74px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: crossSpin 2s cubic-bezier(.4, 0, .2, 1) infinite;
+  width: 64px;
+  height: 76px;
 }
-.belly-cross-loader span {
+.belly-deck span {
   position: absolute;
-  width: 52px;
-  height: 8px;
-  border-radius: 99px;
-  background: #E5B83F;
-  animation: barStretch 1s ease-in-out infinite;
+  inset: 0;
+  border-radius: 14px;
+  border: 2.5px solid #192A3A;
+  box-shadow: 0 6px 14px rgba(0,0,0,.18);
 }
-.belly-cross-loader span:nth-child(2) {
-  transform: rotate(90deg);
-  animation-name: barStretchVert;
+.belly-deck span:nth-child(1) {
+  background: #E5B83F;
+  animation: cardShuffle1 1.6s ease-in-out infinite;
+}
+.belly-deck span:nth-child(2) {
+  background: #F4F1E9;
+  animation: cardShuffle2 1.6s ease-in-out infinite;
+}
+.belly-deck span:nth-child(3) {
+  background: #192A3A;
+  border-color: #E5B83F;
+  animation: cardShuffle3 1.6s ease-in-out infinite;
 }
 
 </style>
@@ -2424,11 +2430,12 @@ return h+'<div class="lr" onclick="S.sub=\'rest\';render()" style="margin-top:14
 
 function loadv(){
   return '<div class="belly-loader-wrap">' +
-    '<div class="belly-cross-loader">' +
+    '<div class="belly-deck">' +
+      '<span></span>' +
       '<span></span>' +
       '<span></span>' +
     '</div>' +
-    '<div>On cherche les pépites…</div>' +
+    '<div>Mélange des meilleures adresses…</div>' +
   '</div>';
 }
 
