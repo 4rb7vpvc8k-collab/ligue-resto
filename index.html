@@ -526,24 +526,20 @@ html.dark-mode .nt-chip.on,body.dark-mode .nt-chip.on{background:#F4F1E9;color:#
   50% { transform: translateY(-6px); }
 }
 @keyframes bellyCoinSpin{0%{transform:rotateY(0deg)}100%{transform:rotateY(360deg)}}
-@keyframes bellyBob{0%,100%{top:0}50%{top:-7px}}
-@keyframes bellyShadow{0%,100%{transform:scaleX(1);opacity:.5}50%{transform:scaleX(.72);opacity:.28}}
-@keyframes bellyShine{0%{background-position:160% 0}100%{background-position:-60% 0}}
+@keyframes bellyShadow{0%,100%{transform:scaleX(1);opacity:.3}50%{transform:scaleX(.6);opacity:.12}}
 .belly-loader-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 150px);gap:22px;padding:24px 16px;color:var(--mut,rgba(127,127,127,.8));font-size:14px;font-weight:600;letter-spacing:.02em}
 .belly-stage{position:relative;width:56px;height:56px}
-.belly-coin{position:relative;width:56px;height:56px;perspective:520px;animation:bellyBob 2.4s ease-in-out infinite}
-.belly-coin-tilt{width:100%;height:100%;transform-style:preserve-3d;transform:rotateX(-14deg)}
-.belly-coin-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:bellyCoinSpin 2.4s linear infinite}
-.belly-coin-edge{position:absolute;inset:0;border-radius:50%;background:#A87D10}
-.belly-coin-edge:nth-child(even){background:#C99A1B}
-.belly-coin-face{position:absolute;inset:0;border-radius:50%;overflow:hidden;background:linear-gradient(145deg,#F8E394 0%,#E5B83F 48%,#B98A12 100%);border:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;align-items:center;justify-content:center}
-.belly-coin-face::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 30% 24%,rgba(255,255,255,.5),rgba(255,255,255,0) 58%)}
-.belly-coin-face::after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(115deg,transparent 38%,rgba(255,255,255,.55) 50%,transparent 62%);background-size:260% 100%;animation:bellyShine 2.4s linear infinite}
-.belly-coin-face svg{position:relative;z-index:1}
-.belly-coin-front{transform:translateZ(2px)}
-.belly-coin-back{transform:rotateY(180deg) translateZ(2px)}
-.belly-shadow{position:absolute;left:50%;bottom:-18px;width:40px;height:9px;margin-left:-20px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.4),rgba(0,0,0,0) 70%);animation:bellyShadow 2.4s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.belly-coin-inner{animation-duration:6s}.belly-coin{animation:none}}
+.belly-coin{position:relative;width:56px;height:56px;perspective:600px}
+.belly-coin-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:bellyCoinSpin 2.4s cubic-bezier(.45,.05,.55,.95) infinite}
+.belly-coin-edge{position:absolute;inset:0;border-radius:50%;background:#192A3A}
+.belly-coin-face{position:absolute;inset:0;border-radius:50%;background:#E5B83F;border:2.5px solid #192A3A;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;align-items:center;justify-content:center}
+.belly-coin-face svg{width:100%;height:100%}
+.belly-coin-front{transform:translateZ(1.5px)}
+.belly-coin-back{transform:rotateY(180deg) translateZ(1.5px)}
+.belly-shadow{position:absolute;left:50%;bottom:-16px;width:36px;height:8px;margin-left:-18px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.45),rgba(0,0,0,0) 70%);animation:bellyShadow 2.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.belly-coin-inner{animation-duration:6s}}
+
+
 </style> 
 
 
@@ -2394,28 +2390,27 @@ h+='<div class="sh">Derniers avis</div>'+profileReviewsList(mine);
 return h+'<div class="lr" onclick="S.sub=\'rest\';render()" style="margin-top:14px"><span>Restaurants</span><b>'+mr.length+' ›</b></div><div class="lr" onclick="S.sub=\'likes\';render()"><span>Likes</span><b>'+S.likes.length+' ›</b></div><div class="lr" onclick="S.sub=\'friends\';render()"><span>Amis</span><b>'+mutualFriendsCount+' ›</b></div>'}
 
 function loadv(){
-  var ring='<circle cx="40" cy="40" r="38" fill="none" stroke="#7A5A0A" stroke-width="2" stroke-dasharray="1.3 1.9" opacity=".5"/>' +
-           '<circle cx="40" cy="40" r="33.5" fill="none" stroke="#6B4E08" stroke-width="1.1" opacity=".5"/>';
-  // Face avant : fourchette + couteau
-  var fork='M27 21v9.5c0 3.8 2.2 5.8 5 5.8s5-2 5-5.8V21M32 21v15.5M32 36.5V59';
-  var knife='M50.5 21c4.8 2 6.6 7.6 6.6 15.6h-6.6zM50.5 36.6V59';
-  // Face arrière : B avec deux barres verticales (style monnaie)
+  var navy='#192A3A';
+  var ring='<circle cx="40" cy="40" r="33" fill="none" stroke="'+navy+'" stroke-width="1.2" opacity=".3"/>';
+  // Face avant (affichée en premier) : B avec deux barres verticales, comme une monnaie
   var B='M27.5 25h14.6c6 0 9.6 2.8 9.6 7 0 3.3-2.2 5.6-5.4 6.4 4 .8 6.6 3.4 6.6 7.2 0 4.8-4.1 8.4-10.4 8.4H27.5V25Zm6.2 4.9v6h7.4c2.5 0 4.1-1.2 4.1-3 0-1.9-1.6-3-4.1-3h-7.4Zm0 10.6v6.7H42c2.9 0 4.6-1.3 4.6-3.4 0-2.2-1.7-3.3-4.6-3.3h-8.3Z';
-  var ticks='M34 16.5v7M41 16.5v7M34 55.5v7M41 55.5v7';
-  // gravure : une couche claire décalée + une couche foncée = effet relief
-  function engF(c,o,dy){return '<g transform="translate(-2 '+dy+')" fill="none" stroke="'+c+'" stroke-opacity="'+o+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="'+fork+'"/><path d="'+knife+'" fill="'+c+'" fill-opacity="'+o+'"/></g>';}
-  function engB(c,o,dy){return '<g transform="translate(0 '+dy+')" stroke="'+c+'" stroke-opacity="'+o+'" stroke-width="2.6" stroke-linecap="round"><path d="'+B+'" fill="'+c+'" fill-opacity="'+o+'" fill-rule="evenodd" stroke="none"/><path d="'+ticks+'" fill="none"/></g>';}
-  var svgFront='<svg viewBox="0 0 80 80" width="56" height="56">'+ring+engF('#fff','.45','.9')+engF('#5C4207','1','0')+'</svg>';
-  var svgBack='<svg viewBox="0 0 80 80" width="56" height="56">'+ring+engB('#fff','.45','.9')+engB('#5C4207','1','0')+'</svg>';
-  var edges='';
-  ['-1.5','-.75','0','.75','1.5'].forEach(function(z){edges+='<div class="belly-coin-edge" style="transform:translateZ('+z+'px)"></div>';});
+  var front='<svg viewBox="0 0 80 80">'+ring+
+    '<path d="'+B+'" fill="'+navy+'" fill-rule="evenodd"/>'+
+    '<path d="M34 16.5v7M41 16.5v7M34 55.5v7M41 55.5v7" fill="none" stroke="'+navy+'" stroke-width="2.6" stroke-linecap="round"/></svg>';
+  // Face arrière : fourchette et couteau
+  var back='<svg viewBox="0 0 80 80">'+ring+
+    '<g transform="translate(-2 0)" fill="none" stroke="'+navy+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'+
+    '<path d="M27 21v9.5c0 3.8 2.2 5.8 5 5.8s5-2 5-5.8V21M32 21v15.5M32 36.5V59"/>'+
+    '<path d="M50.5 21c4.8 2 6.6 7.6 6.6 15.6h-6.6zM50.5 36.6V59" fill="'+navy+'"/></g></svg>';
   return '<div class="belly-loader-wrap">' +
     '<div class="belly-stage">' +
-      '<div class="belly-coin"><div class="belly-coin-tilt"><div class="belly-coin-inner">' +
-        edges +
-        '<div class="belly-coin-face belly-coin-front">'+svgFront+'</div>' +
-        '<div class="belly-coin-face belly-coin-back">'+svgBack+'</div>' +
-      '</div></div></div>' +
+      '<div class="belly-coin"><div class="belly-coin-inner">' +
+        '<div class="belly-coin-edge" style="transform:translateZ(-1px)"></div>' +
+        '<div class="belly-coin-edge"></div>' +
+        '<div class="belly-coin-edge" style="transform:translateZ(1px)"></div>' +
+        '<div class="belly-coin-face belly-coin-front">'+front+'</div>' +
+        '<div class="belly-coin-face belly-coin-back">'+back+'</div>' +
+      '</div></div>' +
       '<i class="belly-shadow"></i>' +
     '</div>' +
     '<div>On cherche les pépites…</div>' +
