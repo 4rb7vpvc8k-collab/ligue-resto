@@ -1952,6 +1952,12 @@ function createLeague(){
   if(!S.fdb){
     var fallbackCode = genUniqueLeagueCode();
     if(customName) S.leagueNames[fallbackCode] = customName;
+    if(customName) S.leagueNames[fallbackCode] = customName;
+S.leagueAdmins = S.leagueAdmins || {};
+S.leagueAdmins[fallbackCode] = S.uid || ME.id;
+S.leagueVis = S.leagueVis || {};
+S.leagueVis[fallbackCode] = bellyGetLeagueVis();
+
     pick(fallbackCode);
     alert("Nouvelle ligue créée ! Code : " + fallbackCode);
     return;
@@ -1965,12 +1971,15 @@ function createLeague(){
         tryGenerate(attempts - 1);
         return;
       }
-      var payload = {
-        code: code,
-        name: customName || "",
-        createdBy: S.uid,
-        createdAt: Date.now()
-      };
+    var payload = {
+       code: code,
+       name: customName || "",
+       createdBy: S.uid,
+       adminId: S.uid,
+       vis: bellyGetLeagueVis(),
+       createdAt: Date.now()
+    };
+
       ref.set(payload).then(function(){
         if(customName) S.leagueNames[code] = customName;
         pick(code);
@@ -2047,6 +2056,126 @@ function share(c){
     prompt("Copie ce lien d'invitation (Code : " + c + ") :", url);
   }
 }
+
+(function(){
+  let selectedLeagueVis = 'public';
+
+  window.bellyGetLeagueVis = function(){
+    return selectedLeagueVis;
+  };
+
+  window.bellySetLeagueVis = function(vis){
+    selectedLeagueVis = vis === 'private' ? 'private' : 'public';
+    document.querySelectorAll('.lgx-vis-opt').forEach(btn => {
+      btn.classList.toggle('on', btn.dataset.vis === selectedLeagueVis);
+    });
+  };
+
+  window.bellyLeagueVisPickerHTML = function(){
+    selectedLeagueVis = 'public';
+    return '<div class="lgx-vis-box">' +
+      '<button type="button" class="lgx-vis-opt on" data-vis="public" onclick="bellySetLeagueVis(\'public\')">' +
+        '<div class="lgx-vis-top"><span>Ligue publique</span><span class="lgx-vis-badge">Recommandé</span></div>' +
+        '<div class="lgx-vis-desc">Le classement et vos pépites sont visibles par tous. Parfait pour faire rayonner vos adresses et motiver à rejoindre avec le code.</div>' +
+      '</button>' +
+      '<button type="button" class="lgx-vis-opt" data-vis="private" onclick="bellySetLeagueVis(\'private\')">' +
+        '<div class="lgx-vis-top"><span>Ligue privée</span></div>' +
+        '<div class="lgx-vis-desc">Classement et avis cachés aux personnes extérieures. Seuls les membres y ont accès.</div>' +
+      '</button>' +
+    '</div>';
+  };
+
+  window.bellyIsLeagueAdmin = function(lg, uid = (window.ME && ME.id)){
+    if(!lg || !uid) return false;
+    const adminId = lg.adminId || (Array.isArray(lg.members) ? lg.members[0] : null);
+    return adminId === uid;
+  };
+
+  window.bellyCanSeeLeague = function(lg, uid = (window.ME && ME.id)){
+    if(!lg) return false;
+    const vis = lg.vis || 'public';
+    if(vis === 'public') return true;
+    return Array.isArray(lg.members) && lg.members.includes(uid);
+  };
+
+  window.bellyLeagueLockedHTML = function(){
+    return '<div class="lgx-lock-box">' +
+      '<div style="font-weight:800;font-size:16px;margin-bottom:6px">Ligue privée</div>' +
+      '<div style="font-size:13.5px;opacity:.8">Rejoins cette ligue avec son code ou sur invitation pour voir le classement et les avis.</div>' +
+    '</div>';
+  };
+
+  window.bellyLeagueAdminBoxHTML = function(lg){
+    if(!lg || !bellyIsLeagueAdmin(lg)) return '';
+    const vis = lg.vis || 'public';
+    const label = vis === 'public' ? 'Publique (classement & avis visibles)' : 'Privée (classement & avis cachés)';
+    return '<div style="margin:12px 0;padding:14px;border-radius:16px;border:1px solid var(--bd,rgba(127,127,127,.25));background:rgba(127,127,127,.06)">' +
+      '<div style="font-weight:800;font-size:14px">Visibilité de la ligue</div>' +
+      '<div style="font-size:13px;opacity:.8;margin:4px 0 10px">Statut actuel : <b>' + label + '</b></div>' +
+      '<button type="button" class="lgx-btn-gold" onclick="bellyOpenVisConfirm(\'' + String(lg.id || '') + '\')">Changer la visibilité</button>' +
+    '</div>';
+  };
+
+  window.bellyOpenVisConfirm = function(leagueId){
+    const list = Array.isArray(window.LGX) ? window.LGX : (Array.isArray(window.leagues) ? window.leagues : []);
+    const lg = list.find(x => String(x.id) === String(leagueId));
+    if(!lg || !bellyIsLeagueAdmin(lg)) return;
+
+    const currentVis = lg.vis || 'public';
+    const nextVis = currentVis === 'public' ? 'private' : 'public';
+    const warn = nextVis === 'public'
+      ? 'En passant la ligue en <b>publique</b>, son classement et ses avis deviendront visibles par les personnes extérieures.'
+      : 'En passant la ligue en <b>privée</b>, le classement et les avis seront masqués aux personnes extérieures.';
+    const ackText = nextVis === 'public'
+      ? 'Je comprends que le classement et les avis de la ligue seront visibles par tous.'
+      : 'Je comprends que le classement et les avis seront masqués aux personnes extérieures.';
+
+    const old = document.getElementById('bellyVisConfirmModal');
+    if(old) old.remove();
+
+    const wrap = document.createElement('div');
+    wrap.id = 'bellyVisConfirmModal';
+    wrap.className = 'lgx-modal-bg';
+    wrap.innerHTML =
+      '<div class="lgx-modal-card">' +
+        '<div style="font-weight:800;font-size:17px">Passer en ' + (nextVis === 'public' ? 'ligue publique' : 'ligue privée') + '</div>' +
+        '<div class="lgx-modal-warn">' + warn + '</div>' +
+        '<label class="lgx-modal-check">' +
+          '<input type="checkbox" id="bellyVisAckBox" onchange="document.getElementById(\'bellyVisGoBtn\').disabled = !this.checked">' +
+          '<span>' + ackText + '</span>' +
+        '</label>' +
+        '<div class="lgx-modal-actions">' +
+          '<button type="button" class="lgx-btn-sec" onclick="document.getElementById(\'bellyVisConfirmModal\').remove()">Annuler</button>' +
+          '<button type="button" id="bellyVisGoBtn" class="lgx-btn-gold" disabled onclick="bellyApplyVisChange(\'' + String(lg.id) + '\',\'' + nextVis + '\')">Confirmer</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(wrap);
+  };
+
+  window.bellyApplyVisChange = function(leagueId, nextVis){
+    const list = Array.isArray(window.LGX) ? window.LGX : (Array.isArray(window.leagues) ? window.leagues : []);
+    const lg = list.find(x => String(x.id) === String(leagueId));
+    if(!lg || !bellyIsLeagueAdmin(lg)) return;
+    lg.vis = nextVis;
+    if(typeof window.saveAll === 'function') window.saveAll();
+    else if(typeof window.save === 'function') window.save();
+    const modal = document.getElementById('bellyVisConfirmModal');
+    if(modal) modal.remove();
+    if(typeof window.render === 'function') window.render();
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const createForm = document.querySelector('[id*="league"][id*="form" i], [id*="lg"][id*="form" i], form[name*="league" i]');
+    if(createForm && !createForm.querySelector('.lgx-vis-box')){
+      const box = document.createElement('div');
+      box.innerHTML = bellyLeagueVisPickerHTML();
+      const submitBtn = createForm.querySelector('button[type="submit"], button.btn, button');
+      if(submitBtn) createForm.insertBefore(box.firstElementChild, submitBtn);
+      else createForm.appendChild(box.firstElementChild);
+    }
+  });
+})();
+
 
 /* --- Photo personnalisée de ligue (modifiable par tous les participants) --- */
 function pickLeaguePhoto(code){
