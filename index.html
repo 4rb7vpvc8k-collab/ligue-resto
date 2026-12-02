@@ -2164,16 +2164,28 @@ function share(c){
     if(typeof window.render === 'function') window.render();
   };
 
-  document.addEventListener('DOMContentLoaded', () => {
-    const createForm = document.querySelector('[id*="league"][id*="form" i], [id*="lg"][id*="form" i], form[name*="league" i]');
-    if(createForm && !createForm.querySelector('.lgx-vis-box')){
-      const box = document.createElement('div');
-      box.innerHTML = bellyLeagueVisPickerHTML();
-      const submitBtn = createForm.querySelector('button[type="submit"], button.btn, button');
-      if(submitBtn) createForm.insertBefore(box.firstElementChild, submitBtn);
-      else createForm.appendChild(box.firstElementChild);
-    }
-  });
+  function bellyEnsureLeaguePickerInUI(){
+  if(document.querySelector('.lgx-vis-box')) return;
+  const labels = Array.from(document.querySelectorAll('button, div, span, h2, h3'));
+  const createBtn = labels.find(el =>
+    el.tagName === 'BUTTON' && /cr[eé]er la ligue/i.test((el.textContent || '').trim())
+  );
+  if(!createBtn || !createBtn.parentElement) return;
+
+  const box = document.createElement('div');
+  box.innerHTML = bellyLeagueVisPickerHTML();
+  createBtn.parentElement.insertBefore(box.firstElementChild, createBtn);
+}
+
+const bellyObserver = new MutationObserver(() => {
+  bellyEnsureLeaguePickerInUI();
+});
+
+document.addEventListener('DOMContentLoaded', () => {
+  bellyEnsureLeaguePickerInUI();
+  bellyObserver.observe(document.body, { childList: true, subtree: true });
+});
+
 })();
 
 
