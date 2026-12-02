@@ -3458,20 +3458,74 @@ function pfPerson(p,sub){
   return '<div class="pf-row"><div class="pf-pav" style="background:'+col+'" onclick="'+open+'">'+pfIni(pseudo)+'</div><div class="pf-meta click" style="cursor:pointer" onclick="'+open+'"><div class="pf-nm"><span class="t">'+esc(pseudo)+(isMe?' (moi)':'')+'</span></div><div class="pf-sub">'+esc(sub||(mutual?"Ami · suivi réciproque":(followsMe?"Te suit":"Suivi")))+'</div></div>'+btn+'</div>';
 }
 
+
 /* ---------- Corps commun (profil perso et profil d'un ami) ---------- */
-function pfSub(c){
-  var title=c.sub==="likes"?"Likes":c.sub==="friends"?"Amis & suivis":"Restos";
-  var cnt=c.sub==="likes"?c.likes.length:c.sub==="friends"?c.friends.length:c.mr.length;
-  var h='<div class="pf"><div class="pf-bar"><button class="pf-ic" onclick="'+c.clearSub+'">'+pfi("back")+'</button><h1>'+title+' <small>'+cnt+'</small></h1></div>';
-  if(c.sub==="friends"){
-    h+=c.friends.length?c.friends.map(function(f){return pfPerson(f,c.own?(isFollower(f.uid)?"Ami · suivi réciproque":"En attente de suivi en retour"):"")}).join(""):'<div class="pf-empty"><b>Aucun ami pour l’instant</b></div>';
-  } else if(c.sub==="likes"){
-    h+=pfGrid(c.likes,"Aucun like pour l’instant",false);
-  } else {
-    h+=pfGrid(c.mr.map(pfSimple),"Aucun resto noté pour l’instant",false);
+function openLeagueFromProfile(code, name){
+  if(!code) return;
+  if(name){
+    S.leagueNames = S.leagueNames || {};
+    S.leagueNames[code] = name;
   }
-  return h+'</div>';
+  if(S.leagues.indexOf(code) < 0){
+    S.leagues.push(code);
+    save();
+  }
+  S.viewUser = null;
+  S.viewProf = null;
+  S.sub = null;
+  S.viewSub = null;
+  S.league = code;
+  S.lgTab = "leagues";
+  S.leagueOpen = true;
+  S.lv = "feed";
+  S.tab = "league";
+  subL();
+  render();
 }
+
+function pfSub(c){
+  var title = c.sub==="likes" ? "Likes"
+            : c.sub==="leagues" ? "Ligues"
+            : c.sub==="friends" ? "Amis & suivis"
+            : "Restos";
+  var uLeagues = Array.isArray(c.leagues) ? c.leagues : [];
+  var cnt = c.sub==="likes" ? c.likes.length
+          : c.sub==="leagues" ? uLeagues.length
+          : c.sub==="friends" ? c.friends.length
+          : c.mr.length;
+
+  var h = '<div class="pf"><div class="pf-bar"><button class="pf-ic" onclick="'+c.clearSub+'">'+pfi("back")+'</button><h1>'+title+' <small>'+cnt+'</small></h1></div>';
+
+  if(c.sub === "leagues"){
+    if(!uLeagues.length){
+      h += '<div class="pf-empty"><b>Aucune ligue pour l’instant</b>'+(c.own?'<p>Crée ou rejoins une ligue pour comparer vos adresses.</p><button onclick="go(\'league\')">Aller aux ligues</button>':'')+'</div>';
+    } else {
+      var namesMap = Object.assign({}, S.leagueNames || {}, c.leagueNames || {});
+      h += uLeagues.map(function(code){
+        var lname = namesMap[code] || code;
+        var alreadyIn = S.leagues.indexOf(code) > -1;
+        var ec = esc(code);
+        var encName = encodeURIComponent(lname);
+        return '<div class="pf-row click" onclick="openLeagueFromProfile(\''+ec+'\', decodeURIComponent(\''+encName+'\'))">' +
+          '<div class="pf-pav" style="background:#E5B83F;color:#192A3A">'+pfIni(lname)+'</div>' +
+          '<div class="pf-meta">' +
+            '<div class="pf-nm"><span class="t">'+esc(lname)+'</span></div>' +
+            '<div class="pf-sub">Code : '+ec+'</div>' +
+          '</div>' +
+          '<button class="pf-btn '+(alreadyIn?'':'pri')+'" onclick="event.stopPropagation();openLeagueFromProfile(\''+ec+'\', decodeURIComponent(\''+encName+'\'))">'+(alreadyIn?'Ouvrir':'Rejoindre')+'</button>' +
+        '</div>';
+      }).join("");
+    }
+  } else if(c.sub === "friends"){
+    h += c.friends.length ? c.friends.map(function(f){return pfPerson(f,c.own?(isFollower(f.uid)?"Ami · suivi réciproque":"En attente de suivi en retour"):"")}).join("") : '<div class="pf-empty"><b>Aucun ami pour l’instant</b></div>';
+  } else if(c.sub === "likes"){
+    h += pfGrid(c.likes,"Aucun like pour l’instant",false);
+  } else {
+    h += pfGrid(c.mr.map(pfSimple),"Aucun resto noté pour l’instant",false);
+  }
+  return h + '</div>';
+}
+
 function pfTabs(c){
   var h=pfSwitch(c);
   if(c.pt==="agenda")return h+pfAgenda(c.mine,c.own?"Ton agenda est vide":"Son agenda est vide",c.own);
@@ -3484,8 +3538,15 @@ function pfTabs(c){
 }
 function pfLinks(c){
   function row(l,n,act){return '<div class="pf-lr" onclick="'+act+'"><span>'+l+'</span><b>'+n+' ›</b></div>'}
-  return '<div class="pf-card pf-links">'+row("Restaurants",c.mr.length,c.setSub("rest"))+row("Likes",c.likes.length,c.setSub("likes"))+row("Amis",c.nfr,c.setSub("friends"))+'</div>';
+  var nbLeagues = Array.isArray(c.leagues) ? c.leagues.length : 0;
+  return '<div class="pf-card pf-links">' +
+    row("Restaurants", c.mr.length, c.setSub("rest")) +
+    row("Likes", c.likes.length, c.setSub("likes")) +
+    row("Ligues", nbLeagues, c.setSub("leagues")) +
+    row("Amis", c.nfr, c.setSub("friends")) +
+  '</div>';
 }
+
 /* ---------- Mon profil ---------- */
 function me(){
   if(S.viewUser)return userView(S.viewUser);
@@ -3493,6 +3554,7 @@ function me(){
   var mine=allv().filter(function(x){return x.uid===S.uid}).sort(function(a,b){return b.ts-a.ts});
   var mr=groups(mine).sort(function(a,b){return b.s/b.c-a.s/a.c});
   var c={own:true,mine:mine,mr:mr,likes:S.likes,wish:S.wish,friends:S.friends,top:S.top,
+    leagues:S.leagues,leagueNames:S.leagueNames||{},
     pt:S.pt,sub:S.sub,nfr:S.friends.filter(function(f){return isFollower(f.uid)}).length,
     clearSub:"S.sub=null;render()"};
   c.setPt=function(t){return "S.pt='"+t+"';S.sub=null;render()"};
@@ -3512,6 +3574,7 @@ function userView(u){
   var isF=hasFriend(u.uid),isM=isMutualFriend(u.uid),followsMe=isFollower(u.uid);
   var back='S.viewUser=null;S.viewProf=null;S.viewPt=\'prof\';S.viewSub=null;render()';
   var c={own:false,mine:mine,mr:mr,top:top,
+    leagues:Array.isArray(prof.leagues)?prof.leagues:[],leagueNames:prof.leagueNames||{},
     likes:Array.isArray(prof.likes)?prof.likes:[],wish:Array.isArray(prof.wish)?prof.wish:[],friends:Array.isArray(prof.friends)?prof.friends:[],
     pt:S.viewPt||"prof",sub:S.viewSub||null,clearSub:"S.viewSub=null;render()"};
   c.setPt=function(t){return "S.viewPt='"+t+"';S.viewSub=null;render()"};
@@ -3524,9 +3587,11 @@ function userView(u){
   c.idcard=pfIdCard(c,name,col,bio,follow);
   var head='<div class="pf-top"><button class="pf-ic" onclick="'+back+'">'+pfi("back")+'</button><h1>'+esc(name)+'</h1><span class="sp"></span></div>';
   if(isM)return '<div class="pf">'+head+pfTabs(c)+'</div>';
+  if(c.sub === "leagues") return pfSub(c);
   return '<div class="pf">'+head+c.idcard+pfTop(top,false,"Top 5")+
     '<div class="pf-card pf-links" style="margin-top:18px"><div class="pf-lr" style="cursor:default"><span>Restaurants notés</span><b>'+mr.length+'</b></div></div>'+
-    '<div class="pf-hint">Suivez-vous mutuellement pour voir son agenda, ses likes et ses restos à tester.</div></div>';
+    '<div class="pf-card pf-links" style="margin-top:18px"><div class="pf-lr" style="cursor:default"><span>Restaurants notés</span><b>'+mr.length+'</b></div><div class="pf-lr" onclick="S.viewSub=\'leagues\';render()"><span>Ligues</span><b>'+c.leagues.length+' ›</b></div></div>'+
+    
 }
 
 /* ---------- Réglages ---------- */
