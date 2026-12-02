@@ -3123,15 +3123,20 @@ function lgxTopReviews(list){
 }
 
 function lgxMembersView(c){
-  var mem=lgMembers(c),list=lrev(c);
+  var mem = lgMembers(c), list = lrev(c);
+  var adminUid = (S.leagueAdmins && S.leagueAdmins[c]) || "";
+
   return mem.map(function(m){
-    var cnt=list.filter(function(x){return x.uid===m.uid}).length;
-    var isMe=m.uid===S.uid,f=hasFriend(m.uid);
-    var ulink=!isMe?' onclick="openUser(\''+encodeURIComponent(m.uid)+'\',\''+encodeURIComponent(m.pseudo)+'\')"':'';
+    var cnt = list.filter(function(x){ return x.uid === m.uid; }).length;
+    var isMe = m.uid === S.uid, f = hasFriend(m.uid);
+    var isLgAdmin = adminUid && m.uid === adminUid;
+    var adminTag = isLgAdmin ? ' <span style="opacity:.65;font-weight:600">(admin)</span>' : '';
+    var ulink = !isMe ? ' onclick="openUser(\''+encodeURIComponent(m.uid)+'\',\''+encodeURIComponent(m.pseudo)+'\')"' : '';
+
     return '<div class="lgx-row"><div class="lgx-av" style="background:'+m.col+'"'+ulink+'>'+lgIni(m.pseudo)+'</div>'+
-      '<div class="lgx-meta"'+ulink+'><div class="lgx-nm">'+esc(m.pseudo)+'</div><div class="lgx-sub">'+cnt+' '+(cnt>1?'avis':'avis')+'</div></div>'+
-      (isMe?'<span class="lgx-sub">Moi</span>'
-        :'<button class="lgx-btn '+(f?'':'pri')+'" onclick="'+(f?'delFriend(\''+esc(m.uid)+'\')':'addFriend(\''+esc(m.uid)+'\',\''+esc(m.pseudo)+'\')')+'">'+(f?'Suivi':'Suivre')+'</button>')+'</div>';
+      '<div class="lgx-meta"'+ulink+'><div class="lgx-nm">'+esc(m.pseudo)+adminTag+'</div><div class="lgx-sub">'+cnt+' avis</div></div>'+
+      (isMe ? '<span class="lgx-sub">Moi</span>'
+        : '<button class="lgx-btn '+(f?'':'pri')+'" onclick="'+(f?'delFriend(\''+esc(m.uid)+'\')':'addFriend(\''+esc(m.uid)+'\',\''+esc(m.pseudo)+'\')')+'">'+(f?'Suivi':'Suivre')+'</button>')+'</div>';
   }).join("");
 }
 
