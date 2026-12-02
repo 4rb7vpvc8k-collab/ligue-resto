@@ -538,6 +538,65 @@ html.dark-mode .nt-chip.on,body.dark-mode .nt-chip.on{background:#F4F1E9;color:#
 .belly-coin-back{transform:rotateY(180deg) translateZ(1.5px)}
 .belly-shadow{position:absolute;left:50%;bottom:-16px;width:36px;height:8px;margin-left:-18px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.45),rgba(0,0,0,0) 70%);animation:bellyShadow 2.4s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){.belly-coin-inner{animation-duration:6s}}
+
+.lgx-vis-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 14px;
+}
+.lgx-vis-opt {
+  position: relative;
+  text-align: left;
+  border: 1.5px solid var(--bd);
+  background: rgba(127,127,127,.08);
+  color: inherit;
+  border-radius: 18px;
+  padding: 14px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color .15s ease, background .15s ease, transform .12s ease;
+}
+.lgx-vis-opt:active {
+  transform: scale(.99);
+}
+.lgx-vis-opt.on {
+  border-color: #E5B83F;
+  background: rgba(229,184,63,.14);
+}
+.lgx-vis-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 15px;
+}
+.lgx-vis-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: #E5B83F;
+  color: #192A3A;
+}
+.lgx-vis-desc {
+  margin-top: 5px;
+  font-size: 13px;
+  line-height: 1.38;
+  opacity: .78;
+}
+.lgx-confirm-warn {
+  background: rgba(229,184,63,.14);
+  border: 1px solid rgba(229,184,63,.45);
+  border-radius: 14px;
+  padding: 12px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  margin-bottom: 12px;
+}
+
+
 </style> 
 
 
