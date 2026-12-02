@@ -525,53 +525,19 @@ html.dark-mode .nt-chip.on,body.dark-mode .nt-chip.on{background:#F4F1E9;color:#
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
 }
-@keyframes ticketPrint {
-  0% { clip-path: inset(0 0 100% 0); transform: translateY(-8px); opacity: 0.4; }
-  45% { clip-path: inset(0 0 0 0); transform: translateY(0); opacity: 1; }
-  85% { clip-path: inset(0 0 0 0); transform: translateY(0); opacity: 1; }
-  100% { clip-path: inset(0 0 100% 0); transform: translateY(8px); opacity: 0.2; }
-}
-.belly-loader-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: calc(100vh - 150px);
-  gap: 16px;
-  padding: 24px 16px;
-  color: var(--mut);
-  font-size: 15px;
-  font-weight: 600;
-}
-.belly-ticket {
-  width: 78px;
-  background: #E5B83F;
-  color: #192A3A;
-  border-radius: 10px 10px 4px 4px;
-  padding: 12px 11px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  box-shadow: 0 8px 20px rgba(0,0,0,.18);
-  animation: ticketPrint 1.8s ease-in-out infinite;
-}
-.belly-ticket-line {
-  height: 5px;
-  border-radius: 99px;
-  background: rgba(25,42,58,.35);
-}
-.belly-ticket-line.w80 { width: 80%; }
-.belly-ticket-line.w55 { width: 55%; }
-.belly-ticket-line.w90 { width: 92%; }
-.belly-ticket-total {
-  height: 7px;
-  width: 50%;
-  align-self: flex-end;
-  border-radius: 99px;
-  background: #192A3A;
-  margin-top: 3px;
-}
-
+@keyframes bellyCoinSpin{0%{transform:rotateY(0deg)}100%{transform:rotateY(360deg)}}
+@keyframes bellyShadow{0%,100%{transform:scaleX(1);opacity:.3}50%{transform:scaleX(.6);opacity:.12}}
+.belly-loader-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 150px);gap:22px;padding:24px 16px;color:var(--mut,rgba(127,127,127,.8));font-size:14px;font-weight:600;letter-spacing:.02em}
+.belly-stage{position:relative;width:56px;height:56px}
+.belly-coin{position:relative;width:56px;height:56px;perspective:600px}
+.belly-coin-inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;animation:bellyCoinSpin 2.4s cubic-bezier(.45,.05,.55,.95) infinite}
+.belly-coin-edge{position:absolute;inset:0;border-radius:50%;background:#192A3A}
+.belly-coin-face{position:absolute;inset:0;border-radius:50%;background:#E5B83F;border:2.5px solid #192A3A;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;align-items:center;justify-content:center}
+.belly-coin-face svg{width:100%;height:100%}
+.belly-coin-front{transform:translateZ(1.5px)}
+.belly-coin-back{transform:rotateY(180deg) translateZ(1.5px)}
+.belly-shadow{position:absolute;left:50%;bottom:-16px;width:36px;height:8px;margin-left:-18px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(0,0,0,.45),rgba(0,0,0,0) 70%);animation:bellyShadow 2.4s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.belly-coin-inner{animation-duration:6s}}
 
 </style> 
 
@@ -2423,17 +2389,32 @@ h+='<div class="sh">Derniers avis</div>'+profileReviewsList(mine);
 return h+'<div class="lr" onclick="S.sub=\'rest\';render()" style="margin-top:14px"><span>Restaurants</span><b>'+mr.length+' ›</b></div><div class="lr" onclick="S.sub=\'likes\';render()"><span>Likes</span><b>'+S.likes.length+' ›</b></div><div class="lr" onclick="S.sub=\'friends\';render()"><span>Amis</span><b>'+mutualFriendsCount+' ›</b></div>'}
 
 function loadv(){
+  var navy='#192A3A';
+  var ring='<circle cx="40" cy="40" r="33" fill="none" stroke="'+navy+'" stroke-width="1.2" opacity=".3"/>';
+  // Face avant (affichée en premier) : B avec deux barres verticales, comme une monnaie
+  var B='M27.5 25h14.6c6 0 9.6 2.8 9.6 7 0 3.3-2.2 5.6-5.4 6.4 4 .8 6.6 3.4 6.6 7.2 0 4.8-4.1 8.4-10.4 8.4H27.5V25Zm6.2 4.9v6h7.4c2.5 0 4.1-1.2 4.1-3 0-1.9-1.6-3-4.1-3h-7.4Zm0 10.6v6.7H42c2.9 0 4.6-1.3 4.6-3.4 0-2.2-1.7-3.3-4.6-3.3h-8.3Z';
+  var front='<svg viewBox="0 0 80 80">'+ring+
+    '<path d="'+B+'" fill="'+navy+'" fill-rule="evenodd"/>'+
+    '<path d="M34 16.5v7M41 16.5v7M34 55.5v7M41 55.5v7" fill="none" stroke="'+navy+'" stroke-width="2.6" stroke-linecap="round"/></svg>';
+  // Face arrière : fourchette et couteau
+  var back='<svg viewBox="0 0 80 80">'+ring+
+    '<g transform="translate(-2 0)" fill="none" stroke="'+navy+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'+
+    '<path d="M27 21v9.5c0 3.8 2.2 5.8 5 5.8s5-2 5-5.8V21M32 21v15.5M32 36.5V59"/>'+
+    '<path d="M50.5 21c4.8 2 6.6 7.6 6.6 15.6h-6.6zM50.5 36.6V59" fill="'+navy+'"/></g></svg>';
   return '<div class="belly-loader-wrap">' +
-    '<div class="belly-ticket">' +
-      '<div class="belly-ticket-line w80"></div>' +
-      '<div class="belly-ticket-line w55"></div>' +
-      '<div class="belly-ticket-line w90"></div>' +
-      '<div class="belly-ticket-total"></div>' +
+    '<div class="belly-stage">' +
+      '<div class="belly-coin"><div class="belly-coin-inner">' +
+        '<div class="belly-coin-edge" style="transform:translateZ(-1px)"></div>' +
+        '<div class="belly-coin-edge"></div>' +
+        '<div class="belly-coin-edge" style="transform:translateZ(1px)"></div>' +
+        '<div class="belly-coin-face belly-coin-front">'+front+'</div>' +
+        '<div class="belly-coin-face belly-coin-back">'+back+'</div>' +
+      '</div></div>' +
+      '<i class="belly-shadow"></i>' +
     '</div>' +
-    '<div>Édition de la carte…</div>' +
+    '<div>On cherche les pépites…</div>' +
   '</div>';
 }
-
 function welcome(){var up=S.wm==="up";
 return '<div class="card strict"><div class="seg"><button class="chip '+(!up?"on":"")+'" onclick="S.wm=\'in\';render()">Connexion</button><button class="chip '+(up?"on":"")+'" onclick="S.wm=\'up\';render()">Inscription</button></div>'+(up?'<input id="wps" placeholder="Ton pseudo unique" value="'+esc(S.pseudo)+'">':'')+'<input id="wem" type="email" placeholder="E-mail"><input id="pw" type="password" placeholder="Mot de passe"><button class="btn" onclick="wSubmit()">'+(up?"Créer mon compte":"Se connecter")+'</button>'+(up?'':'<button class="back" onclick="resetPw()">Mot de passe oublié ?</button>')+'</div><div style="text-align:center"><button class="back" onclick="S.guest=true;render()">Continuer sans compte</button></div>'}
 function onb(){return '<h2>Bienvenue '+esc(S.pseudo)+' 👋</h2><div class="card strict"><div class="sub">📍 Position :</div>'+(S.loc?'<div class="sub">✅ Activée</div>':'<button class="btn" onclick="getLoc()">Activer</button>')+'<input id="odp" placeholder="Département ou ville" value="'+esc(S.dept)+'" oninput="S.dept=this.value"><button class="btn" onclick="onbDone()">Continuer</button><button class="back" onclick="S.dept=\'\';onbDone()">Passer</button></div>'}
