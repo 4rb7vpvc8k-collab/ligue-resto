@@ -1952,12 +1952,10 @@ function createLeague(){
   if(!S.fdb){
     var fallbackCode = genUniqueLeagueCode();
     if(customName) S.leagueNames[fallbackCode] = customName;
-    if(customName) S.leagueNames[fallbackCode] = customName;
-S.leagueAdmins = S.leagueAdmins || {};
-S.leagueAdmins[fallbackCode] = S.uid || ME.id;
-S.leagueVis = S.leagueVis || {};
-S.leagueVis[fallbackCode] = bellyGetLeagueVis();
-
+    S.leagueAdmins = S.leagueAdmins || {};
+    S.leagueAdmins[fallbackCode] = S.uid;
+    S.leagueVis = S.leagueVis || {};
+    S.leagueVis[fallbackCode] = bellyGetLeagueVis();
     pick(fallbackCode);
     alert("Nouvelle ligue créée ! Code : " + fallbackCode);
     return;
@@ -1971,17 +1969,18 @@ S.leagueVis[fallbackCode] = bellyGetLeagueVis();
         tryGenerate(attempts - 1);
         return;
       }
-    var payload = {
-       code: code,
-       name: customName || "",
-       createdBy: S.uid,
-       adminId: S.uid,
-       vis: bellyGetLeagueVis(),
-       createdAt: Date.now()
-    };
-
+      var payload = {
+        code: code,
+        name: customName || "",
+        createdBy: S.uid,
+        adminId: S.uid,
+        vis: bellyGetLeagueVis(),
+        createdAt: Date.now()
+      };
       ref.set(payload).then(function(){
         if(customName) S.leagueNames[code] = customName;
+        S.leagueAdmins = S.leagueAdmins || {};
+        S.leagueAdmins[code] = S.uid;
         pick(code);
         alert("Ligue créée ! Partage le code " + code + " ou le lien d’invitation.");
       }).catch(function(){
