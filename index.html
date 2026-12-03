@@ -2521,7 +2521,7 @@ function userView(u){
     var uFriends = Array.isArray(prof.friends) ? prof.friends : [];
     var vpt = S.viewPt || "prof";
     var vsub = S.viewSub || null;
-
+  }
     var h = '<div class="row" style="margin:6px 0">' +
       '<button class="back" style="width:68px;text-align:left" onclick="S.viewUser=null;S.viewProf=null;S.viewPt=\'prof\';S.viewSub=null;render()">← Retour</button>' +
       '<div class="resto" style="font-size:22px;justify-content:center;flex:1">'+esc(name)+'<span class="status-badge">Ami</span></div>' +
