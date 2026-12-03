@@ -1794,14 +1794,21 @@ var r={uid:S.uid,pseudo:S.pseudo,col:S.col||"",pid:p.pid,resto:p.n,addr:p.a||"",
 if(num(p.lat)&&num(p.lng)){r.lat=p.lat;r.lng=p.lng}if(priv)r.pub=false;
 
 var promise;
-if(f.editId) {
-  var oldCol = f.editLg ? S.fdb.collection("leagues/"+f.editLg+"/reviews") : S.fdb.collection("reviews");
-  promise = oldCol.doc(f.editId).delete().then(function(){
-    var ps=priv?tls.map(function(c){return S.fdb.collection("leagues/"+c+"/reviews").add(Object.assign({},r))}):[S.fdb.collection("reviews").add(r)];
+if(f.editId){
+  var oldCol = f.editLg ? S.fdb.collection("leagues").doc(f.editLg).collection("reviews") : S.fdb.collection("reviews");
+  var oldId = f.editId;
+  var sameCol = (f.editLg || null) === (priv && tls[0] ? tls[0] : null);
+  var writeNew = function(){
+    var ps = priv ? tls.map(function(c){return S.fdb.collection("leagues").doc(c).collection("reviews").add(r);}) : [S.fdb.collection("reviews").add(r)];
     return Promise.all(ps);
-  });
+  };
+  if(sameCol){
+    promise = oldCol.doc(oldId).set(r, { merge: true }).then(writeNew);
+  } else {
+    promise = writeNew().then(function(){ return oldCol.doc(oldId).delete(); });
+  }
 } else {
-  var ps=priv?tls.map(function(c){return S.fdb.collection("leagues/"+c+"/reviews").add(Object.assign({},r))}):[S.fdb.collection("reviews").add(r)];
+  var ps = priv ? tls.map(function(c){return S.fdb.collection("leagues").doc(c).collection("reviews").add(r);}) : [S.fdb.collection("reviews").add(r)];
   promise = Promise.all(ps);
 }
 
