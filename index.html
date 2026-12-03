@@ -2510,10 +2510,10 @@ function profileReviewsList(mine){
 }
 
 function userView(u){
-  var prof=S.viewProf||{},name=prof.pseudo||u.pseudo||"Utilisateur";
-  var uMine=allv().filter(function(x){return x.uid===u.uid}).sort(function(a,b){return b.ts-a.ts}),uMr=groups(uMine).sort(function(a,b){return b.s/b.c-a.s/a.c});
-  var uCol=prof.col||(uMine.length&&uMine[0].col)||hashColor(String(u.uid||name)),uBio=prof.bio||"",uTop=prof.top||[null,null,null,null,null];
-  var isF=hasFriend(u.uid),isM=isMutualFriend(u.uid),followsMe=isFollower(u.uid);
+  var prof=S.viewProf||{},name=prof.pseudo||u.pseudo||u.name||"Ami",
+    uMine=allv().filter(function(x){return x.authorId===u.uid}),
+    uCol=prof.col||(uMine.length&&uMine[0].authorCol)||"#5B68F5",
+    isF=hasFriend(u.uid),isM=isMutualFriend(u.uid);
 
   if(isM){
     var uLikes = Array.isArray(prof.likes) ? prof.likes : [];
@@ -2521,64 +2521,109 @@ function userView(u){
     var uFriends = Array.isArray(prof.friends) ? prof.friends : [];
     var vpt = S.viewPt || "prof";
     var vsub = S.viewSub || null;
-  }
-    var h = '<div class="row" style="margin:6px 0">' +
-      '<button class="back" style="width:68px;text-align:left" onclick="S.viewUser=null;S.viewProf=null;S.viewPt=\'prof\';S.viewSub=null;render()">← Retour</button>' +
-      '<div class="resto" style="font-size:22px;justify-content:center;flex:1">'+esc(name)+'<span class="status-badge">Ami</span></div>' +
+
+    var h = '<div class="row" style="margin-bottom:10px">' +
+      '<button class="back" style="width:68px" onclick="S.viewUid=null;S.viewProf=null;S.viewPt=null;S.viewSub=null;render()">←</button>' +
+      '<div class="resto" style="font-size:18px;font-weight:900;text-align:center;flex:1">@'+esc(name)+'</div>' +
       '<span style="width:68px"></span>' +
     '</div>';
 
-    h += '<div class="tabs">'+[["prof","Profil"],["agenda","Agenda"],["wish","À tester"]].map(function(t){
-      return '<button class="'+(vpt===t[0]?"on":"")+'" onclick="S.viewPt=\''+t[0]+'\';S.viewSub=null;render()">'+t[1]+'</button>';
+    h += '<div class="tabs">'+[["prof","Profil"],["likes","Likes"],["wish","À tester"],["friends","Amis"]].map(function(t){
+      return '<button class="tab'+(vpt===t[0]?" on":"")+'" onclick="S.viewPt=\''+t[0]+'\';S.viewSub=null;render()">'+t[1]+'</button>';
     }).join("")+'</div>';
 
-    if(vpt === "agenda"){
-      return h + agenda(uMine, "Son agenda est vide.");
-    }
-    if(vpt === "wish"){
-      return h + (uWish.length ? grid(uWish) : '<div class="empty">Aucun resto à tester.</div>');
+    if(vpt==="prof"){
+      var top = top5From(uMine);
+      var av = prof.avatar ? '<img src="'+prof.avatar+'" style="width:100%;height:100%;object-fit:cover">' : esc(name[0].toUpperCase());
+      var idcard = '<div class="pf-card pf-idcard">' +
+        '<div class="pf-av" style="background:'+uCol+'">'+av+'</div>' +
+        '<div class="pf-id-info">' +
+          '<div class="pf-name">'+esc(name)+'</div>' +
+          '<div class="pf-sub">Amis mutuels · '+(prof.city||"Paris")+'</div>' +
+        '</div>' +
+      '</div>';
+
+      if(vsub==="leagues"){
+        var uLeagues = Array.isArray(prof.leagues) ? prof.leagues : [];
+        h += '<div class="pf-card pf-links" style="margin-top:14px">' +
+          '<div class="pf-lr" onclick="S.viewSub=null;render()"><span>← Retour au profil</span><b></b></div>' +
+        '</div>';
+        h += '<div class="pf-card" style="margin-top:12px"><div class="pf-ct">Ligues</div>' +
+          (uLeagues.length ? uLeagues.map(function(code){
+            return '<div class="pf-lr" style="cursor:default"><span>'+esc(S.leagueNames[code]||code)+'</span><b>'+esc(code)+'</b></div>';
+          }).join("") : '<div class="empty" style="padding:14px 0">Aucune ligue</div>') +
+        '</div>';
+        return '<div class="pf">'+h+'</div>';
+      }
+
+      h += idcard + pfTop(top,false,"Top 5") +
+        '<div class="pf-card pf-links" style="margin-top:18px">' +
+          '<div class="pf-lr" style="cursor:default"><span>Restaurants notés</span><b>'+uMine.length+'</b></div>' +
+          '<div class="pf-lr" onclick="S.viewSub=\'leagues\';render()"><span>Ligues</span><b>'+(Array.isArray(prof.leagues)?prof.leagues.length:0)+' ›</b></div>' +
+        '</div>';
+      return '<div class="pf">'+h+'</div>';
     }
 
-    if(vsub === "friends"){
-      return h + '<button class="back" onclick="S.viewSub=null;render()">← Retour</button>' +
-        '<div class="sh">Ses amis & suivis ('+uFriends.length+')</div>' +
-        (uFriends.length ? uFriends.map(function(f){
-          var isMeRow = f.uid === S.uid;
-          return '<div class="card strict row">' +
-            '<span style="cursor:pointer" onclick="openUser(\''+encodeURIComponent(f.uid)+'\',\''+encodeURIComponent(f.pseudo||"")+'\')">' +
-              '<b style="text-decoration:underline">'+esc(f.pseudo||"Utilisateur")+'</b>' +
-              (isMeRow ? '<span class="status-badge">Toi</span>' : '') +
-            '</span>' +
-          '</div>';
-        }).join("") : '<div class="empty">Aucun ami.</div>');
+    if(vpt==="likes"){
+      if(!uLikes.length) return '<div class="pf">'+h+'<div class="empty">Aucun like pour le moment</div></div>';
+      return '<div class="pf">'+h+'<div class="list">'+uLikes.map(function(p){
+        var i=hp(p), b=badge(p);
+        return '<div class="card" onclick="openO('+i+')"><div class="card-t"><div class="card-n">'+esc(p.n)+'</div>'+b+'</div><div class="card-m">'+esc(p.addr||"")+'</div></div>';
+      }).join("")+'</div></div>';
     }
 
-    if(vsub){
-      var L = vsub === "likes" ? uLikes : uMr.map(function(o){return{pid:o.pid,n:o.n,a:o.a,lat:o.lat,lng:o.lng,cat:o.cat}});
-      return h + '<button class="back" onclick="S.viewSub=null;render()">← Retour</button>' +
-        '<div class="sh">'+(vsub==="likes"?"Likes":"Restaurants")+' ('+L.length+')</div>' +
-        (L.length ? grid(L) : '<div class="empty">Rien.</div>');
+    if(vpt==="wish"){
+      if(!uWish.length) return '<div class="pf">'+h+'<div class="empty">Aucun restaurant à tester</div></div>';
+      return '<div class="pf">'+h+'<div class="list">'+uWish.map(function(p){
+        var i=hp(p), b=badge(p);
+        return '<div class="card" onclick="openO('+i+')"><div class="card-t"><div class="card-n">'+esc(p.n)+'</div>'+b+'</div><div class="card-m">'+esc(p.addr||"")+'</div></div>';
+      }).join("")+'</div></div>';
     }
 
-    h += '<div class="card strict">' +
-      '<div class="av" style="background:'+uCol+';color:#F4F1E9;cursor:default">'+esc(name.charAt(0).toUpperCase())+'</div>' +
-      '<div style="text-align:center">'+(uBio?esc(uBio):'<span class="sub">Pas de bio.</span>')+'</div>' +
-      '<button class="btn alt" style="margin-top:10px" onclick="delFriend(\''+esc(u.uid)+'\')">✓ Ami · Ne plus suivre</button>' +
-    '</div>';
-
-    h += '<div class="sh">Son top 5</div><div class="podium">'+slotView(1,uTop)+slotView(0,uTop)+slotView(2,uTop)+'</div><div class="pod2">'+slotView(3,uTop)+slotView(4,uTop)+'</div>';
-    h += '<div class="sh">Derniers avis</div>'+profileReviewsList(uMine);
-    return h +
-      '<div class="lr" onclick="S.viewSub=\'rest\';render()" style="margin-top:14px"><span>Restaurants</span><b>'+uMr.length+' ›</b></div>' +
-      '<div class="lr" onclick="S.viewSub=\'likes\';render()"><span>Likes</span><b>'+uLikes.length+' ›</b></div>' +
-      '<div class="lr" onclick="S.viewSub=\'friends\';render()"><span>Amis</span><b>'+uFriends.length+' ›</b></div>';
+    if(vpt==="friends"){
+      if(!uFriends.length) return '<div class="pf">'+h+'<div class="empty">Aucun ami</div></div>';
+      return '<div class="pf">'+h+'<div class="list">'+uFriends.map(function(f){
+        var fn = typeof f==="string" ? f : (f.pseudo||f.name||f.uid||"Ami");
+        return '<div class="card"><div class="card-t"><div class="card-n">@'+esc(fn)+'</div></div></div>';
+      }).join("")+'</div></div>';
+    }
   }
 
-  var h='<button class="back" onclick="S.viewUser=null;S.viewProf=null;S.viewPt=\'prof\';S.viewSub=null;render()">← Retour</button>';
-  h+='<div class="row" style="margin:6px 0"><div class="resto" style="font-size:22px">'+esc(name)+(isF?'<span class="status-badge">Suivi</span>':'')+'</div></div>';
-  h+='<div class="card strict"><div class="av" style="background:'+uCol+';color:#F4F1E9;cursor:default">'+esc(name.charAt(0).toUpperCase())+'</div><div style="text-align:center">'+(uBio?esc(uBio):'<span class="sub">Pas de bio.</span>')+'</div><button class="btn '+(isF?'alt':'')+'" style="margin-top:10px" onclick="'+(isF?'delFriend(\''+esc(u.uid)+'\')':'addFriend(\''+esc(u.uid)+'\',\''+esc(name)+'\')')+'">'+(isF?'✓ Suivi · Ne plus suivre':(followsMe?'+ Suivre en retour':'+ Suivre'))+'</button></div>';
-  if(uTop.some(Boolean))h+='<div class="sh">Top 5</div><div class="podium">'+slotView(1,uTop)+slotView(0,uTop)+slotView(2,uTop)+'</div><div class="pod2">'+slotView(3,uTop)+slotView(4,uTop)+'</div>';
-  return h+'<div class="lr" style="margin-top:14px;cursor:default"><span>Restaurants</span><b>'+uMr.length+'</b></div>';
+  var head='<div class="row" style="margin-bottom:14px">'+
+    '<button class="back" style="width:68px" onclick="S.viewUid=null;S.viewProf=null;S.viewPt=null;S.viewSub=null;render()">←</button>'+
+    '<div class="resto" style="font-size:18px;font-weight:900;text-align:center;flex:1">@'+esc(name)+'</div>'+
+    '<button class="btn '+(isF?"sec":"pri")+'" style="padding:8px 12px;font-size:13px" onclick="toggleFriend(\''+u.uid+'\',\''+esc(name)+'\')">'+(isF?"Ami ✓":"+ Ajouter")+'</button>'+
+  '</div>';
+
+  var top=top5From(uMine);
+  var av=prof.avatar?'<img src="'+prof.avatar+'" style="width:100%;height:100%;object-fit:cover">':esc(name[0].toUpperCase());
+  var idcard='<div class="pf-card pf-idcard">'+
+    '<div class="pf-av" style="background:'+uCol+'">'+av+'</div>'+
+    '<div class="pf-id-info">'+
+      '<div class="pf-name">'+esc(name)+'</div>'+
+      '<div class="pf-sub">'+(isF?"Ami · en attente de réciprocité":(prof.city||"Paris"))+'</div>'+
+    '</div>'+
+  '</div>';
+
+  if(S.viewSub==="leagues"){
+    var pubLeagues = Array.isArray(prof.leagues) ? prof.leagues : [];
+    var lHtml = head +
+      '<div class="pf-card pf-links" style="margin-top:14px">' +
+        '<div class="pf-lr" onclick="S.viewSub=null;render()"><span>← Retour au profil</span><b></b></div>' +
+      '</div>' +
+      '<div class="pf-card" style="margin-top:12px"><div class="pf-ct">Ligues</div>' +
+        (pubLeagues.length ? pubLeagues.map(function(code){
+          return '<div class="pf-lr" style="cursor:default"><span>'+esc(S.leagueNames[code]||code)+'</span><b>'+esc(code)+'</b></div>';
+        }).join("") : '<div class="empty" style="padding:14px 0">Aucune ligue</div>') +
+      '</div>';
+    return '<div class="pf">'+lHtml+'</div>';
+  }
+
+  return '<div class="pf">'+head+idcard+pfTop(top,false,"Top 5")+
+    '<div class="pf-card pf-links" style="margin-top:18px">' +
+      '<div class="pf-lr" style="cursor:default"><span>Restaurants notés</span><b>'+uMine.length+'</b></div>' +
+      '<div class="pf-lr" onclick="S.viewSub=\'leagues\';render()"><span>Ligues</span><b>'+(Array.isArray(prof.leagues)?prof.leagues.length:0)+' ›</b></div>' +
+    '</div></div>';
 }
 
 function me(){if(S.viewUser)return userView(S.viewUser);
