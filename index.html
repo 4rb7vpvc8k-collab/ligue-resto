@@ -1,3 +1,4 @@
+Très bien pour ça. maintenant je veux que quand on va dans membre ok puisse voir (admin) à côté du nom de celui qui est l’admin. Par contre on ne trouve jamais de ligue donc je veux que sur chaque profil il y’ai en dessous de likes etc un bouton avec ligue et tt les ligues dans lesquelles on est. tiens stv le code 
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -1322,20 +1323,17 @@ function executeCatSearch(loc, catKey) {
   S.mapC = loc;
   S.busy = true;
   render();
-  var kw = (CUISINE_CAT_MAP[catKey] && (CUISINE_CAT_MAP[catKey].kw || CUISINE_CAT_MAP[catKey])) || catKey;
+  var kw = (CUISINE_CAT_MAP[catKey] && ("restaurant " + CUISINE_CAT_MAP[catKey].label)) || (STYLE_CAT_MAP[catKey] && STYLE_CAT_MAP[catKey].label) || "restaurant";
   searchPlaces(kw).then(function(r){
-    var tagged = Array.isArray(r) ? r.map(function(p){
-      return Object.assign({}, p, { cuisine: p.cuisine || (CUISINE_CAT_MAP[catKey] ? catKey : "") });
-    }) : [];
-    S.sr = applyFilt(tagged);
+    S.sr = applyFilt(r);
     S.busy = false;
     upRes();
-    if(S.tab === "map") { drawMarkers(); }
+    if(S.tab === "map") { drawMarkers(); fitResults(); }
   }).catch(function(){
     S.sr = [];
     S.busy = false;
     upRes();
-    if(S.tab === "map") { drawMarkers(); }
+    if(S.tab === "map") { drawMarkers(); fitResults(); }
   });
 }
 
@@ -1361,6 +1359,7 @@ function fitResults(){
   } catch(e){}
 }
 
+function upRes(){var e=document.getElementById("res");if(e)e.innerHTML=resHTML();var c=document.getElementById("cl");if(c)c.innerHTML=commList()}
 function fmtR(m){return m>=1000?(m/1000).toFixed(1).replace(".",",")+" km":m+" m"}
 function filtOn(){return S.filt.cats.length>0||S.filt.cuisine.length>0||S.filt.sort!=="auto"||S.filt.rad!==3000}
 
@@ -1387,6 +1386,7 @@ function togFC(type,k){
 }
 function setSort(v){S.filt.sort=v;document.getElementById("fs").innerHTML=sortChips()}
 
+function openFilters(){var f=S.filt;document.getElementById("sheet").innerHTML='<div class="ov" onclick="closeSheet()"><div class="ovb" onclick="event.stopPropagation()" style="max-height:80vh;overflow:auto"><div class="resto" style="margin-bottom:10px">Filtres de recherche</div><div class="sub">Rayon de recherche : <b id="radv">'+fmtR(f.rad)+'</b></div><input type="range" min="500" max="10000" step="500" value="'+f.rad+'" oninput="S.filt.rad=+this.value;document.getElementById(\'radv\').textContent=fmtR(+this.value)"><div id="fc">'+catChips()+'</div><div class="sub" style="font-weight:700;margin-top:4px">Classement :</div><div class="chips" style="margin:0 0 14px" id="fs">'+sortChips()+'</div><button class="btn" onclick="applyFilters()">Appliquer</button><button class="back" onclick="resetFilters()">Réinitialiser</button></div></div>'}
 function applyFilters(){closeSheet();doSearch()}
 function resetFilters(){S.filt={rad:3000,cats:[],cuisine:[],sort:"auto"};openFilters()}
 
@@ -1432,6 +1432,8 @@ G.sort(function(a,b){if(S.loc&&a.d!=null&&b.d!=null)return a.d-b.d;return b.s/b.
 return '<h2>Restos notés par la communauté</h2>'+(G.length?G.map(function(o,i){return '<div class="card strict" onclick="openG('+i+')"><div class="row"><div class="resto">'+esc(o.n)+dot(o)+'</div><div class="stars">'+stars(o.s/o.c)+'</div></div><div class="who">'+(o.a?'📍 '+esc(o.a)+' · ':'')+o.c+' avis · '+(o.s/o.c).toFixed(1)+'/5</div></div>'}).join(""):'<div class="empty">Aucun avis pour l’instant.<br>Cherche un resto et sois le premier ! 🍕</div>')}
 
 function openG(i){var o=S.gl[i];if(!o)return;S.sel={pid:o.pid,n:o.n,a:o.a,lat:o.lat,lng:o.lng,cat:o.cat};render()}
+function explore(){if(S.sel)return place(S.sel);
+return status()+sbar()+"<div id='map'></div><div class='sub' style='margin:4px 0 8px'>Pastilles = catégorie · Google Maps</div>"+locCard()+"<div id='res'>"+resHTML()+"</div><div id='cl'>"+commList()+"</div>"}
 
 function externalGoogleMapsUrl(p){
   var gpId = p.gPlaceId || (p.pid && p.pid.indexOf("gp:") === 0 ? p.pid.slice(3) : null);
@@ -1574,15 +1576,13 @@ function place(p){
 
 function openNoteWithPlace(){
   if(!S.sel) return;
-  var p = S.sel;
-  S.form.place = p;
+  S.form.place = S.sel;
   S.form.cat = p.cat || getRestoCat(p.n, p.type, p.priceLunch, p.cuisine);
   S.form.cuisine = CUISINE_CAT_MAP[p.cat] ? p.cat : (p.cuisine || "");
   S.noteOpen = true;
   S.prevTab = S.tab;
   renderNoteSheet();
 }
-
 
 function mrow(ic,lb,s,c){return '<div class="row" style="margin-top:6px"><div>'+ic+' '+lb+'</div>'+(c?'<div><span class="stars">'+stars(s/c)+'</span> <span class="who">'+(s/c).toFixed(1)+'/5 · '+c+' avis</span></div>':'<span class="who">Pas encore d’avis</span>')+'</div>'}
 
@@ -1599,6 +1599,44 @@ var GMAPS_DARK_STYLE = [
   {featureType:"water",elementType:"geometry",stylers:[{color:"#101820"}]}
 ];
 
+function initMap(){
+  loadGoogleMaps(function(){
+    var el = document.getElementById("map");
+    if(S.tab !== "map" || !el) return;
+    var c = S.focus ? {lat:S.focus.lat, lng:S.focus.lng} : S.loc ? {lat:S.loc.lat, lng:S.loc.lng} : S.home ? {lat:S.home.lat, lng:S.home.lng} : {lat:48.8566, lng:2.3522};
+    var z = S.focus ? 16 : S.loc ? 14 : S.home ? 11 : 13;
+    var isDark = ls("lr_theme") === "dark";
+
+    S.map = new google.maps.Map(el, {
+      center: c,
+      zoom: z,
+      disableDefaultUI: true,
+      zoomControl: true,
+      clickableIcons: false,
+      styles: isDark ? GMAPS_DARK_STYLE : []
+    });
+    S.gInfo = new google.maps.InfoWindow();
+    S.gMarkers = [];
+
+    if(S.loc){
+      var meMarker = new google.maps.Marker({
+        position: {lat: S.loc.lat, lng: S.loc.lng},
+        map: S.map,
+        title: "Toi",
+        icon: {
+          path: google.maps.SymbolPath.CIRCLE,
+          scale: 8,
+          fillColor: "#192A3A",
+          fillOpacity: 1,
+          strokeColor: "#E5B83F",
+          strokeWeight: 2.5
+        }
+      });
+      S.gMarkers.push(meMarker);
+    }
+    drawMarkers();
+  });
+}
 
 function expandText(el){
   var container=el.parentNode;
@@ -1755,21 +1793,14 @@ var r={uid:S.uid,pseudo:S.pseudo,col:S.col||"",pid:p.pid,resto:p.n,addr:p.a||"",
 if(num(p.lat)&&num(p.lng)){r.lat=p.lat;r.lng=p.lng}if(priv)r.pub=false;
 
 var promise;
-if(f.editId){
-  var oldCol = f.editLg ? S.fdb.collection("leagues").doc(f.editLg).collection("reviews") : S.fdb.collection("reviews");
-  var oldId = f.editId;
-  var sameCol = (f.editLg || null) === (priv && tls[0] ? tls[0] : null);
-  var writeNew = function(){
-    var ps = priv ? tls.map(function(c){return S.fdb.collection("leagues").doc(c).collection("reviews").add(r);}) : [S.fdb.collection("reviews").add(r)];
+if(f.editId) {
+  var oldCol = f.editLg ? S.fdb.collection("leagues/"+f.editLg+"/reviews") : S.fdb.collection("reviews");
+  promise = oldCol.doc(f.editId).delete().then(function(){
+    var ps=priv?tls.map(function(c){return S.fdb.collection("leagues/"+c+"/reviews").add(Object.assign({},r))}):[S.fdb.collection("reviews").add(r)];
     return Promise.all(ps);
-  };
-  if(sameCol){
-    promise = oldCol.doc(oldId).set(r, { merge: true }).then(writeNew);
-  } else {
-    promise = writeNew().then(function(){ return oldCol.doc(oldId).delete(); });
-  }
+  });
 } else {
-  var ps = priv ? tls.map(function(c){return S.fdb.collection("leagues").doc(c).collection("reviews").add(r);}) : [S.fdb.collection("reviews").add(r)];
+  var ps=priv?tls.map(function(c){return S.fdb.collection("leagues/"+c+"/reviews").add(Object.assign({},r))}):[S.fdb.collection("reviews").add(r)];
   promise = Promise.all(ps);
 }
 
@@ -1922,10 +1953,12 @@ function createLeague(){
   if(!S.fdb){
     var fallbackCode = genUniqueLeagueCode();
     if(customName) S.leagueNames[fallbackCode] = customName;
-    S.leagueAdmins = S.leagueAdmins || {};
-    S.leagueAdmins[fallbackCode] = S.uid;
-    S.leagueVis = S.leagueVis || {};
-    S.leagueVis[fallbackCode] = bellyGetLeagueVis();
+    if(customName) S.leagueNames[fallbackCode] = customName;
+S.leagueAdmins = S.leagueAdmins || {};
+S.leagueAdmins[fallbackCode] = S.uid || ME.id;
+S.leagueVis = S.leagueVis || {};
+S.leagueVis[fallbackCode] = bellyGetLeagueVis();
+
     pick(fallbackCode);
     alert("Nouvelle ligue créée ! Code : " + fallbackCode);
     return;
@@ -1939,18 +1972,17 @@ function createLeague(){
         tryGenerate(attempts - 1);
         return;
       }
-      var payload = {
-        code: code,
-        name: customName || "",
-        createdBy: S.uid,
-        adminId: S.uid,
-        vis: bellyGetLeagueVis(),
-        createdAt: Date.now()
-      };
+    var payload = {
+       code: code,
+       name: customName || "",
+       createdBy: S.uid,
+       adminId: S.uid,
+       vis: bellyGetLeagueVis(),
+       createdAt: Date.now()
+    };
+
       ref.set(payload).then(function(){
         if(customName) S.leagueNames[code] = customName;
-        S.leagueAdmins = S.leagueAdmins || {};
-        S.leagueAdmins[code] = S.uid;
         pick(code);
         alert("Ligue créée ! Partage le code " + code + " ou le lien d’invitation.");
       }).catch(function(){
@@ -2122,23 +2154,16 @@ function share(c){
   };
 
   window.bellyApplyVisChange = function(leagueId, nextVis){
-     var code = String(leagueId || "").trim();
-     if(!code) return;
-     nextVis = (nextVis === "public") ? "public" : "private";
-     if(typeof S !== "undefined"){
-        S.leagueVis = S.leagueVis || {};
-        S.leagueVis[code] = nextVis;
-        if(S.fdb){
-           S.fdb.collection("leagues").doc(code).set({ vis: nextVis }, { merge: true }).catch(function(e){
-             console.warn("Erreur mise à jour visibilité ligue:", e);
-           });
-        }
-     }
-     var modal = document.getElementById("bellyVisModal");
-     if(modal) modal.remove();
-     if(typeof render === "function") render();
+    const list = Array.isArray(window.LGX) ? window.LGX : (Array.isArray(window.leagues) ? window.leagues : []);
+    const lg = list.find(x => String(x.id) === String(leagueId));
+    if(!lg || !bellyIsLeagueAdmin(lg)) return;
+    lg.vis = nextVis;
+    if(typeof window.saveAll === 'function') window.saveAll();
+    else if(typeof window.save === 'function') window.save();
+    const modal = document.getElementById('bellyVisConfirmModal');
+    if(modal) modal.remove();
+    if(typeof window.render === 'function') window.render();
   };
-
 
   function bellyEnsureLeaguePickerInUI(){
   if(document.querySelector('.lgx-vis-box')) return;
@@ -2222,6 +2247,22 @@ function removeLeaguePhoto(code){
   S.fdb.collection("leagues").doc(code).set({
     coverPhoto: ""
   }, {merge: true}).catch(function(){});
+}
+
+function settings(){
+  var acc = S.user && !S.user.isAnonymous;
+  var isDark = ls("lr_theme") === "dark";
+  var h = '<button class="back" onclick="S.pt=\'prof\';render()">← Retour</button>';
+  h += '<h2>Apparence</h2><div class="card strict">'+
+       '<div class="row" style="margin-bottom:8px"><span>Mode sombre</span>'+
+       '<button class="chip '+(isDark?"on":"")+'" onclick="toggleTheme()">'+(isDark?"Activé 🌙":"Désactivé ☀️")+'</button></div>'+
+       '</div>';
+  h += '<h2>Mon pseudo (unique)</h2><div class="card strict"><input id="ps" placeholder="Ton pseudo" value="'+esc(S.pseudo)+'"><button class="btn" onclick="setP()">Enregistrer</button></div>';
+  if(acc) h += '<h2>Mon compte</h2><div class="card strict"><div class="sub">Connecté : <b>'+esc(S.user.email)+'</b></div><button class="btn" onclick="logout()">Se déconnecter</button><button class="btn alt" style="margin-top:8px" onclick="delAcc()">Supprimer mon compte</button></div>';
+  else h += '<h2>Mon compte</h2><div class="card strict"><button class="btn" onclick="S.guest=false;render()">Se connecter / S’inscrire</button></div>';
+  h += '<h2>Ma zone</h2><div class="card strict"><input id="dp" placeholder="Département ou ville" value="'+esc(S.dept)+'"><button class="btn alt" onclick="setHome()">Enregistrer</button>'+(S.loc?'<div class="sub" style="margin-top:8px">✅ Position activée</div>':'<button class="btn alt" style="margin-top:8px" onclick="getLoc()">📍 Activer</button>')+'</div>';
+  if(S.blocked.length) h += '<h2>Bloqués</h2>' + S.blocked.map(function(b,k){return '<div class="card strict row"><b>'+esc(b.n)+'</b><button class="chip" onclick="unblk('+k+' )">Débloquer</button></div>'}).join("");
+  return h;
 }
 
 function toggleTheme(){
@@ -2308,14 +2349,6 @@ if(!uid||uid===S.uid){go("me");return}S.viewUser={uid:uid,pseudo:pseudo};S.viewP
 if(S.fdb)S.fdb.collection("profiles").doc(uid).get().then(function(d){if(S.viewUser&&S.viewUser.uid===uid){S.viewProf=d.exists?d.data():{};render()}}).catch(function(){})}
 
 function hp(p){return S.hl.push(p)-1}
-function openO(i){
-  var p = S.hl[i];
-  if(!p) return;
-  S.sel = p;
-  S.tab = "map";
-  render();
-}
-
 function pc(p, meta, bg, big) {
   var userHtml = '';
   if (meta && meta.indexOf('<b>') > -1) {
@@ -2467,6 +2500,93 @@ function profileReviewsList(mine){
     '</div>';
   }).join("") + '</div>';
 }
+
+function userView(u){
+  var prof=S.viewProf||{},name=prof.pseudo||u.pseudo||"Utilisateur";
+  var uMine=allv().filter(function(x){return x.uid===u.uid}).sort(function(a,b){return b.ts-a.ts}),uMr=groups(uMine).sort(function(a,b){return b.s/b.c-a.s/a.c});
+  var uCol=prof.col||(uMine.length&&uMine[0].col)||hashColor(String(u.uid||name)),uBio=prof.bio||"",uTop=prof.top||[null,null,null,null,null];
+  var isF=hasFriend(u.uid),isM=isMutualFriend(u.uid),followsMe=isFollower(u.uid);
+
+  if(isM){
+    var uLikes = Array.isArray(prof.likes) ? prof.likes : [];
+    var uWish = Array.isArray(prof.wish) ? prof.wish : [];
+    var uFriends = Array.isArray(prof.friends) ? prof.friends : [];
+    var vpt = S.viewPt || "prof";
+    var vsub = S.viewSub || null;
+
+    var h = '<div class="row" style="margin:6px 0">' +
+      '<button class="back" style="width:68px;text-align:left" onclick="S.viewUser=null;S.viewProf=null;S.viewPt=\'prof\';S.viewSub=null;render()">← Retour</button>' +
+      '<div class="resto" style="font-size:22px;justify-content:center;flex:1">'+esc(name)+'<span class="status-badge">Ami</span></div>' +
+      '<span style="width:68px"></span>' +
+    '</div>';
+
+    h += '<div class="tabs">'+[["prof","Profil"],["agenda","Agenda"],["wish","À tester"]].map(function(t){
+      return '<button class="'+(vpt===t[0]?"on":"")+'" onclick="S.viewPt=\''+t[0]+'\';S.viewSub=null;render()">'+t[1]+'</button>';
+    }).join("")+'</div>';
+
+    if(vpt === "agenda"){
+      return h + agenda(uMine, "Son agenda est vide.");
+    }
+    if(vpt === "wish"){
+      return h + (uWish.length ? grid(uWish) : '<div class="empty">Aucun resto à tester.</div>');
+    }
+
+    if(vsub === "friends"){
+      return h + '<button class="back" onclick="S.viewSub=null;render()">← Retour</button>' +
+        '<div class="sh">Ses amis & suivis ('+uFriends.length+')</div>' +
+        (uFriends.length ? uFriends.map(function(f){
+          var isMeRow = f.uid === S.uid;
+          return '<div class="card strict row">' +
+            '<span style="cursor:pointer" onclick="openUser(\''+encodeURIComponent(f.uid)+'\',\''+encodeURIComponent(f.pseudo||"")+'\')">' +
+              '<b style="text-decoration:underline">'+esc(f.pseudo||"Utilisateur")+'</b>' +
+              (isMeRow ? '<span class="status-badge">Toi</span>' : '') +
+            '</span>' +
+          '</div>';
+        }).join("") : '<div class="empty">Aucun ami.</div>');
+    }
+
+    if(vsub){
+      var L = vsub === "likes" ? uLikes : uMr.map(function(o){return{pid:o.pid,n:o.n,a:o.a,lat:o.lat,lng:o.lng,cat:o.cat}});
+      return h + '<button class="back" onclick="S.viewSub=null;render()">← Retour</button>' +
+        '<div class="sh">'+(vsub==="likes"?"Likes":"Restaurants")+' ('+L.length+')</div>' +
+        (L.length ? grid(L) : '<div class="empty">Rien.</div>');
+    }
+
+    h += '<div class="card strict">' +
+      '<div class="av" style="background:'+uCol+';color:#F4F1E9;cursor:default">'+esc(name.charAt(0).toUpperCase())+'</div>' +
+      '<div style="text-align:center">'+(uBio?esc(uBio):'<span class="sub">Pas de bio.</span>')+'</div>' +
+      '<button class="btn alt" style="margin-top:10px" onclick="delFriend(\''+esc(u.uid)+'\')">✓ Ami · Ne plus suivre</button>' +
+    '</div>';
+
+    h += '<div class="sh">Son top 5</div><div class="podium">'+slotView(1,uTop)+slotView(0,uTop)+slotView(2,uTop)+'</div><div class="pod2">'+slotView(3,uTop)+slotView(4,uTop)+'</div>';
+    h += '<div class="sh">Derniers avis</div>'+profileReviewsList(uMine);
+    return h +
+      '<div class="lr" onclick="S.viewSub=\'rest\';render()" style="margin-top:14px"><span>Restaurants</span><b>'+uMr.length+' ›</b></div>' +
+      '<div class="lr" onclick="S.viewSub=\'likes\';render()"><span>Likes</span><b>'+uLikes.length+' ›</b></div>' +
+      '<div class="lr" onclick="S.viewSub=\'friends\';render()"><span>Amis</span><b>'+uFriends.length+' ›</b></div>';
+  }
+
+  var h='<button class="back" onclick="S.viewUser=null;S.viewProf=null;S.viewPt=\'prof\';S.viewSub=null;render()">← Retour</button>';
+  h+='<div class="row" style="margin:6px 0"><div class="resto" style="font-size:22px">'+esc(name)+(isF?'<span class="status-badge">Suivi</span>':'')+'</div></div>';
+  h+='<div class="card strict"><div class="av" style="background:'+uCol+';color:#F4F1E9;cursor:default">'+esc(name.charAt(0).toUpperCase())+'</div><div style="text-align:center">'+(uBio?esc(uBio):'<span class="sub">Pas de bio.</span>')+'</div><button class="btn '+(isF?'alt':'')+'" style="margin-top:10px" onclick="'+(isF?'delFriend(\''+esc(u.uid)+'\')':'addFriend(\''+esc(u.uid)+'\',\''+esc(name)+'\')')+'">'+(isF?'✓ Suivi · Ne plus suivre':(followsMe?'+ Suivre en retour':'+ Suivre'))+'</button></div>';
+  if(uTop.some(Boolean))h+='<div class="sh">Top 5</div><div class="podium">'+slotView(1,uTop)+slotView(0,uTop)+slotView(2,uTop)+'</div><div class="pod2">'+slotView(3,uTop)+slotView(4,uTop)+'</div>';
+  return h+'<div class="lr" style="margin-top:14px;cursor:default"><span>Restaurants</span><b>'+uMr.length+'</b></div>';
+}
+
+function me(){if(S.viewUser)return userView(S.viewUser);
+if(S.pt==="set")return settings();
+var mine=allv().filter(function(x){return x.uid===S.uid}).sort(function(a,b){return b.ts-a.ts}),mr=groups(mine).sort(function(a,b){return b.s/b.c-a.s/a.c});
+var mutualFriendsCount = S.friends.filter(function(f){ return isFollower(f.uid); }).length;
+var h='<div class="row" style="margin:6px 0"><button class="gear" onclick="S.pt=\'set\';render()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></button><div class="resto" style="font-size:22px">'+esc(S.pseudo||"Profil")+'</div><span style="width:34px"></span></div>';
+h+='<div class="tabs">'+[["prof","Profil"],["agenda","Agenda"],["wish","À tester"]].map(function(t){return '<button class="'+(S.pt===t[0]?"on":"")+'" onclick="S.pt=\''+t[0]+'\';S.sub=null;render()">'+t[1]+'</button>'}).join("")+'</div>';
+if(S.pt==="agenda")return h+agenda(mine);
+if(S.pt==="wish")return h+(S.wish.length?grid(S.wish):'<div class="empty">Liste vide.</div>');
+if(S.sub==="friends")return h+'<button class="back" onclick="S.sub=null;render()">← Retour</button><div class="sh">Amis & suivis ('+S.friends.length+')</div>'+(S.friends.length?S.friends.map(function(f){var mut=isFollower(f.uid);return '<div class="card strict row"><span style="cursor:pointer" onclick="openUser(\''+encodeURIComponent(f.uid)+'\',\''+encodeURIComponent(f.pseudo)+'\')"><b style="text-decoration:underline">'+esc(f.pseudo)+'</b><span class="status-badge">'+(mut?'Ami':'Suivi')+'</span></span><button class="chip" onclick="delFriend(\''+esc(f.uid)+'\')">Retirer</button></div>'}).join(""):'<div class="empty">Aucun ami.</div>');
+if(S.sub){var L=S.sub==="likes"?S.likes:mr.map(function(o){return{pid:o.pid,n:o.n,a:o.a,lat:o.lat,lng:o.lng,cat:o.cat}});return h+'<button class="back" onclick="S.sub=null;render()">← Retour</button><div class="sh">'+(S.sub==="likes"?"Likes":"Restaurants")+' ('+L.length+')</div>'+(L.length?grid(L):'<div class="empty">Rien.</div>')}
+h+='<div class="card strict"><div class="av edit" onclick="newCol()" style="background:'+(S.col||"#E5B83F")+';color:#F4F1E9">'+esc((S.pseudo||"?").charAt(0).toUpperCase())+'</div><div style="text-align:center">'+(S.bio?esc(S.bio):'<span class="sub">Pas de bio.</span>')+'</div><button class="back" style="display:block;margin:6px auto 0" onclick="editBio()">'+ICONS.edit+' Modifier</button></div>';
+h+='<div class="sh">Mon top 5</div><div class="podium">'+slot(1)+slot(0)+slot(2)+'</div><div class="pod2">'+slot(3)+slot(4)+'</div>';
+h+='<div class="sh">Derniers avis</div>'+profileReviewsList(mine);
+return h+'<div class="lr" onclick="S.sub=\'rest\';render()" style="margin-top:14px"><span>Restaurants</span><b>'+mr.length+' ›</b></div><div class="lr" onclick="S.sub=\'likes\';render()"><span>Likes</span><b>'+S.likes.length+' ›</b></div><div class="lr" onclick="S.sub=\'friends\';render()"><span>Amis</span><b>'+mutualFriendsCount+' ›</b></div>'}
 
 function loadv(){
   var navy='#192A3A';
@@ -2735,6 +2855,66 @@ function pickRecentSearch(term){
   onNoteSearchInput(term);
 }
 
+function updateNoteSheetBody(){
+  var body = document.getElementById("lb-sheet-body");
+  var searchBox = document.querySelector(".lb-sheet-search");
+  if(!body) return;
+  var f = S.form;
+
+  if(f && f.place){
+    if(searchBox) searchBox.style.display = "none";
+    var h = add();
+    body.innerHTML = h.replace("<h2>J’ai mangé où ?</h2>", "");
+    return;
+  }
+
+  if(S.manual){
+    if(searchBox) searchBox.style.display = "none";
+    body.innerHTML = '<div class="card strict"><div class="sub">Ajoute ton resto toi-même :</div><input id="mn" placeholder="Nom du restaurant" value="'+esc(S.sq)+'"><input id="ma" placeholder="Adresse"><button class="btn" onclick="manualOk()">Continuer</button><button class="back" onclick="S.manual=false;render()">← Retour</button></div>';
+    return;
+  }
+
+  if(searchBox) searchBox.style.display = "block";
+
+  if(!S.sq || !String(S.sq).trim()){
+    var recents = getRecentSearches();
+    var recHtml = recents.length
+      ? '<div class="lb-recent-title">Recherches récentes</div>' +
+        recents.map(function(r){
+          var safe = String(r).replace(/'/g, "\\'");
+          return '<div class="lb-recent-row" onclick="pickRecentSearch(\''+safe+'\')"><span>'+esc(r)+'</span></div>';
+        }).join("")
+      : '<div class="empty">C’est désert ici ! Tape le nom d’un restaurant ci-dessus.</div>';
+    body.innerHTML = locCard() + recHtml;
+    return;
+  }
+
+  body.innerHTML = "<div id='res'>" + resHTML() + "</div>";
+}
+
+function renderNoteSheet(){
+  var old = document.getElementById("lb-note-modal");
+  if(old) old.remove();
+  if(!S.noteOpen) return;
+
+  var modal = document.createElement("div");
+  modal.id = "lb-note-modal";
+  modal.className = "lb-modal";
+  modal.innerHTML =
+    '<div class="lb-sheet">' +
+      '<div class="lb-sheet-hd">' +
+        '<button type="button" class="cancel-btn" onclick="closeNoteSheet()">Annuler</button>' +
+        '<div class="sheet-title">Noter un resto</div>' +
+        '<div style="width:55px"></div>' +
+      '</div>' +
+      '<div class="lb-sheet-search">' +
+        '<input id="lb-note-inp" type="search" placeholder="Nom du restaurant, adresse..." value="'+esc(S.sq||"")+'" oninput="onNoteSearchInput(this.value)" onkeydown="onNoteSearchKeydown(event)">' +
+      '</div>' +
+      '<div id="lb-sheet-body" class="lb-sheet-body"></div>' +
+    '</div>';
+  document.body.appendChild(modal);
+  updateNoteSheetBody();
+}
 </script>
 <script>
 /* ===== Refonte Ligue + Amis ===== */
@@ -2945,20 +3125,15 @@ function lgxTopReviews(list){
 }
 
 function lgxMembersView(c){
-  var mem = lgMembers(c), list = lrev(c);
-  var adminUid = (S.leagueAdmins && S.leagueAdmins[c]) || "";
-
+  var mem=lgMembers(c),list=lrev(c);
   return mem.map(function(m){
-    var cnt = list.filter(function(x){ return x.uid === m.uid; }).length;
-    var isMe = m.uid === S.uid, f = hasFriend(m.uid);
-    var isLgAdmin = adminUid && m.uid === adminUid;
-    var adminTag = isLgAdmin ? ' <span style="opacity:.65;font-weight:600">(admin)</span>' : '';
-    var ulink = !isMe ? ' onclick="openUser(\''+encodeURIComponent(m.uid)+'\',\''+encodeURIComponent(m.pseudo)+'\')"' : '';
-
+    var cnt=list.filter(function(x){return x.uid===m.uid}).length;
+    var isMe=m.uid===S.uid,f=hasFriend(m.uid);
+    var ulink=!isMe?' onclick="openUser(\''+encodeURIComponent(m.uid)+'\',\''+encodeURIComponent(m.pseudo)+'\')"':'';
     return '<div class="lgx-row"><div class="lgx-av" style="background:'+m.col+'"'+ulink+'>'+lgIni(m.pseudo)+'</div>'+
-      '<div class="lgx-meta"'+ulink+'><div class="lgx-nm">'+esc(m.pseudo)+adminTag+'</div><div class="lgx-sub">'+cnt+' avis</div></div>'+
-      (isMe ? '<span class="lgx-sub">Moi</span>'
-        : '<button class="lgx-btn '+(f?'':'pri')+'" onclick="'+(f?'delFriend(\''+esc(m.uid)+'\')':'addFriend(\''+esc(m.uid)+'\',\''+esc(m.pseudo)+'\')')+'">'+(f?'Suivi':'Suivre')+'</button>')+'</div>';
+      '<div class="lgx-meta"'+ulink+'><div class="lgx-nm">'+esc(m.pseudo)+'</div><div class="lgx-sub">'+cnt+' '+(cnt>1?'avis':'avis')+'</div></div>'+
+      (isMe?'<span class="lgx-sub">Moi</span>'
+        :'<button class="lgx-btn '+(f?'':'pri')+'" onclick="'+(f?'delFriend(\''+esc(m.uid)+'\')':'addFriend(\''+esc(m.uid)+'\',\''+esc(m.pseudo)+'\')')+'">'+(f?'Suivi':'Suivre')+'</button>')+'</div>';
   }).join("");
 }
 
@@ -3280,74 +3455,20 @@ function pfPerson(p,sub){
   return '<div class="pf-row"><div class="pf-pav" style="background:'+col+'" onclick="'+open+'">'+pfIni(pseudo)+'</div><div class="pf-meta click" style="cursor:pointer" onclick="'+open+'"><div class="pf-nm"><span class="t">'+esc(pseudo)+(isMe?' (moi)':'')+'</span></div><div class="pf-sub">'+esc(sub||(mutual?"Ami · suivi réciproque":(followsMe?"Te suit":"Suivi")))+'</div></div>'+btn+'</div>';
 }
 
-
 /* ---------- Corps commun (profil perso et profil d'un ami) ---------- */
-function openLeagueFromProfile(code, name){
-  if(!code) return;
-  if(name){
-    S.leagueNames = S.leagueNames || {};
-    S.leagueNames[code] = name;
-  }
-  if(S.leagues.indexOf(code) < 0){
-    S.leagues.push(code);
-    save();
-  }
-  S.viewUser = null;
-  S.viewProf = null;
-  S.sub = null;
-  S.viewSub = null;
-  S.league = code;
-  S.lgTab = "leagues";
-  S.leagueOpen = true;
-  S.lv = "feed";
-  S.tab = "league";
-  subL();
-  render();
-}
-
 function pfSub(c){
-  var title = c.sub==="likes" ? "Likes"
-            : c.sub==="leagues" ? "Ligues"
-            : c.sub==="friends" ? "Amis & suivis"
-            : "Restos";
-  var uLeagues = Array.isArray(c.leagues) ? c.leagues : [];
-  var cnt = c.sub==="likes" ? c.likes.length
-          : c.sub==="leagues" ? uLeagues.length
-          : c.sub==="friends" ? c.friends.length
-          : c.mr.length;
-
-  var h = '<div class="pf"><div class="pf-bar"><button class="pf-ic" onclick="'+c.clearSub+'">'+pfi("back")+'</button><h1>'+title+' <small>'+cnt+'</small></h1></div>';
-
-  if(c.sub === "leagues"){
-    if(!uLeagues.length){
-      h += '<div class="pf-empty"><b>Aucune ligue pour l’instant</b>'+(c.own?'<p>Crée ou rejoins une ligue pour comparer vos adresses.</p><button onclick="go(\'league\')">Aller aux ligues</button>':'')+'</div>';
-    } else {
-      var namesMap = Object.assign({}, S.leagueNames || {}, c.leagueNames || {});
-      h += uLeagues.map(function(code){
-        var lname = namesMap[code] || code;
-        var alreadyIn = S.leagues.indexOf(code) > -1;
-        var ec = esc(code);
-        var encName = encodeURIComponent(lname);
-        return '<div class="pf-row click" onclick="openLeagueFromProfile(\''+ec+'\', decodeURIComponent(\''+encName+'\'))">' +
-          '<div class="pf-pav" style="background:#E5B83F;color:#192A3A">'+pfIni(lname)+'</div>' +
-          '<div class="pf-meta">' +
-            '<div class="pf-nm"><span class="t">'+esc(lname)+'</span></div>' +
-            '<div class="pf-sub">Code : '+ec+'</div>' +
-          '</div>' +
-          '<button class="pf-btn '+(alreadyIn?'':'pri')+'" onclick="event.stopPropagation();openLeagueFromProfile(\''+ec+'\', decodeURIComponent(\''+encName+'\'))">'+(alreadyIn?'Ouvrir':'Rejoindre')+'</button>' +
-        '</div>';
-      }).join("");
-    }
-  } else if(c.sub === "friends"){
-    h += c.friends.length ? c.friends.map(function(f){return pfPerson(f,c.own?(isFollower(f.uid)?"Ami · suivi réciproque":"En attente de suivi en retour"):"")}).join("") : '<div class="pf-empty"><b>Aucun ami pour l’instant</b></div>';
-  } else if(c.sub === "likes"){
-    h += pfGrid(c.likes,"Aucun like pour l’instant",false);
+  var title=c.sub==="likes"?"Likes":c.sub==="friends"?"Amis & suivis":"Restos";
+  var cnt=c.sub==="likes"?c.likes.length:c.sub==="friends"?c.friends.length:c.mr.length;
+  var h='<div class="pf"><div class="pf-bar"><button class="pf-ic" onclick="'+c.clearSub+'">'+pfi("back")+'</button><h1>'+title+' <small>'+cnt+'</small></h1></div>';
+  if(c.sub==="friends"){
+    h+=c.friends.length?c.friends.map(function(f){return pfPerson(f,c.own?(isFollower(f.uid)?"Ami · suivi réciproque":"En attente de suivi en retour"):"")}).join(""):'<div class="pf-empty"><b>Aucun ami pour l’instant</b></div>';
+  } else if(c.sub==="likes"){
+    h+=pfGrid(c.likes,"Aucun like pour l’instant",false);
   } else {
-    h += pfGrid(c.mr.map(pfSimple),"Aucun resto noté pour l’instant",false);
+    h+=pfGrid(c.mr.map(pfSimple),"Aucun resto noté pour l’instant",false);
   }
-  return h + '</div>';
+  return h+'</div>';
 }
-
 function pfTabs(c){
   var h=pfSwitch(c);
   if(c.pt==="agenda")return h+pfAgenda(c.mine,c.own?"Ton agenda est vide":"Son agenda est vide",c.own);
@@ -3360,15 +3481,8 @@ function pfTabs(c){
 }
 function pfLinks(c){
   function row(l,n,act){return '<div class="pf-lr" onclick="'+act+'"><span>'+l+'</span><b>'+n+' ›</b></div>'}
-  var nbLeagues = Array.isArray(c.leagues) ? c.leagues.length : 0;
-  return '<div class="pf-card pf-links">' +
-    row("Restaurants", c.mr.length, c.setSub("rest")) +
-    row("Likes", c.likes.length, c.setSub("likes")) +
-    row("Ligues", nbLeagues, c.setSub("leagues")) +
-    row("Amis", c.nfr, c.setSub("friends")) +
-  '</div>';
+  return '<div class="pf-card pf-links">'+row("Restaurants",c.mr.length,c.setSub("rest"))+row("Likes",c.likes.length,c.setSub("likes"))+row("Amis",c.nfr,c.setSub("friends"))+'</div>';
 }
-
 /* ---------- Mon profil ---------- */
 function me(){
   if(S.viewUser)return userView(S.viewUser);
@@ -3376,7 +3490,6 @@ function me(){
   var mine=allv().filter(function(x){return x.uid===S.uid}).sort(function(a,b){return b.ts-a.ts});
   var mr=groups(mine).sort(function(a,b){return b.s/b.c-a.s/a.c});
   var c={own:true,mine:mine,mr:mr,likes:S.likes,wish:S.wish,friends:S.friends,top:S.top,
-    leagues:S.leagues,leagueNames:S.leagueNames||{},
     pt:S.pt,sub:S.sub,nfr:S.friends.filter(function(f){return isFollower(f.uid)}).length,
     clearSub:"S.sub=null;render()"};
   c.setPt=function(t){return "S.pt='"+t+"';S.sub=null;render()"};
@@ -3396,7 +3509,6 @@ function userView(u){
   var isF=hasFriend(u.uid),isM=isMutualFriend(u.uid),followsMe=isFollower(u.uid);
   var back='S.viewUser=null;S.viewProf=null;S.viewPt=\'prof\';S.viewSub=null;render()';
   var c={own:false,mine:mine,mr:mr,top:top,
-    leagues:Array.isArray(prof.leagues)?prof.leagues:[],leagueNames:prof.leagueNames||{},
     likes:Array.isArray(prof.likes)?prof.likes:[],wish:Array.isArray(prof.wish)?prof.wish:[],friends:Array.isArray(prof.friends)?prof.friends:[],
     pt:S.viewPt||"prof",sub:S.viewSub||null,clearSub:"S.viewSub=null;render()"};
   c.setPt=function(t){return "S.viewPt='"+t+"';S.viewSub=null;render()"};
@@ -3409,11 +3521,9 @@ function userView(u){
   c.idcard=pfIdCard(c,name,col,bio,follow);
   var head='<div class="pf-top"><button class="pf-ic" onclick="'+back+'">'+pfi("back")+'</button><h1>'+esc(name)+'</h1><span class="sp"></span></div>';
   if(isM)return '<div class="pf">'+head+pfTabs(c)+'</div>';
-  if(c.sub === "leagues") return pfSub(c);
   return '<div class="pf">'+head+c.idcard+pfTop(top,false,"Top 5")+
     '<div class="pf-card pf-links" style="margin-top:18px"><div class="pf-lr" style="cursor:default"><span>Restaurants notés</span><b>'+mr.length+'</b></div></div>'+
-    '<div class="pf-card pf-links" style="margin-top:18px"><div class="pf-lr" style="cursor:default"><span>Restaurants notés</span><b>'+mr.length+'</b></div><div class="pf-lr" onclick="S.viewSub=\'leagues\';render()"><span>Ligues</span><b>'+c.leagues.length+' ›</b></div></div>'+
-    
+    '<div class="pf-hint">Suivez-vous mutuellement pour voir son agenda, ses likes et ses restos à tester.</div></div>';
 }
 
 /* ---------- Réglages ---------- */
