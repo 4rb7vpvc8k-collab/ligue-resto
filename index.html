@@ -407,6 +407,8 @@ body.dark-mode .pf-set input.pf-in{border:0;background:rgba(127,127,127,.2);colo
 .pf-pc{align-items:center;justify-content:flex-end;text-align:center;color:#192A3A;padding:10px 6px;border-radius:22px 22px 6px 6px}
 .pf-pc.has-photo{color:#fff !important;text-shadow:0 1px 4px rgba(0,0,0,.75);background-size:cover !important;background-position:center !important}
 .pf-pc.has-photo .n{color:#fff}
+.pf-cr.has-photo{color:#fff !important;text-shadow:0 1px 4px rgba(0,0,0,.75);background-size:cover !important;background-position:center !important}
+.pf-cr-th{width:34px;height:34px;border-radius:10px;object-fit:cover;flex-shrink:0;border:1px solid rgba(255,255,255,.35)}
 .pf-sort-box{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
 .pf-sort-sel{width:100%;border:1px solid var(--bd,rgba(127,127,127,.22));background:rgba(127,127,127,.12);color:inherit;font:inherit;font-size:14px;font-weight:700;padding:11px 14px;border-radius:14px;outline:none;cursor:pointer}
 .pf-sort-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;-webkit-overflow-scrolling:touch}
@@ -1968,7 +1970,7 @@ function send(){var f=S.form,p=f.place;if(!p||!f.note){alert("Choisis un resto e
 if(!S.fdb){alert("Pas de connexion.");return}
 var priv=f.vis==="lg",tls=tlsOf();if(priv&&!tls.length){alert("Sélectionne au moins une ligue.");return}
 var cleanSt=(f.st||[]).slice(0, MAX_STICKERS);
-var r={uid:S.uid,pseudo:S.pseudo,col:S.col||"",pid:p.pid,resto:p.n,addr:p.a||"",note:f.note,cat:f.cat||p.cat||getRestoCat(p.n,p.type,p.priceLunch,p.cuisine),cuisine: f.cuisine || p.cuisine || "",avis:(f.avis||"").trim(),photo:f.photo||"",gPhoto:p.gPhoto||"",st:cleanSt,leagues:priv?tls.slice():S.leagues.slice(),mode:f.mode==="deliv"?"deliv":"place",ts:Date.now()};
+var gpIdSend=p.gPlaceId||(p.pid&&p.pid.indexOf("gp:")===0?p.pid.slice(3):null);var resolvedGPhoto=p.gPhoto||(gpIdSend&&S.gDetailsCache[gpIdSend]&&S.gDetailsCache[gpIdSend].photo)||"";var r={uid:S.uid,pseudo:S.pseudo,col:S.col||"",pid:p.pid,gPlaceId:gpIdSend||null,resto:p.n,addr:p.a||"",note:f.note,cat:f.cat||p.cat||getRestoCat(p.n,p.type,p.priceLunch,p.cuisine),cuisine: f.cuisine || p.cuisine || "",avis:(f.avis||"").trim(),photo:f.photo||"",gPhoto:resolvedGPhoto,st:cleanSt,leagues:priv?tls.slice():S.leagues.slice(),mode:f.mode==="deliv"?"deliv":"place",ts:Date.now()};
 if(num(p.lat)&&num(p.lng)){r.lat=p.lat;r.lng=p.lng}if(priv)r.pub=false;
 
 var promise;
@@ -2659,7 +2661,8 @@ function pickTop(i){
   S.pkl=mr.map(function(o){
     var gpId=o.gPlaceId||(o.pid&&o.pid.indexOf("gp:")===0?o.pid.slice(3):null);
     var gDet=gpId?S.gDetailsCache[gpId]:null;
-    return{pid:o.pid,gPlaceId:gpId,n:o.n,a:o.a,lat:o.lat,lng:o.lng,cat:o.cat,gPhoto:(gDet&&gDet.photo)||o.gPhoto||""};
+    var ph=(gDet&&gDet.photo)||o.gPhoto||"";
+    return{pid:o.pid,gPlaceId:gpId,n:o.n,a:o.a,lat:o.lat,lng:o.lng,cat:o.cat,gPhoto:ph,photo:ph};
   });
   S.topPickTab="visited";
   S.topPickQ="";
@@ -2703,11 +2706,12 @@ function setTopFromSearch(i, idx){
 function applyTopChoice(i, rawPlace){
   closeSheet();
   var p=cp(rawPlace);
-  p.photo=""; // On garde uniquement la photo du restaurant (pas une photo d'avis)
   var gpId=p.gPlaceId||(p.pid&&p.pid.indexOf("gp:")===0?p.pid.slice(3):null);
-  if(gpId&&S.gDetailsCache[gpId]&&S.gDetailsCache[gpId].photo){
-    p.gPhoto=S.gDetailsCache[gpId].photo;
-  }
+  var gDet=gpId?S.gDetailsCache[gpId]:null;
+  var gGrp=gmap(allv())[keyOf(p)];
+  var ph=(gDet&&gDet.photo)||p.gPhoto||(gGrp&&gGrp.gPhoto)||rawPlace.photo||"";
+  p.gPhoto=ph;
+  p.photo=ph;
   var t=S.top.slice();
   while(t.length<5)t.push(null);
   for(var j=0;j<5;j++)if(t[j]&&keyOf(t[j])===keyOf(p))t[j]=null;
@@ -2723,7 +2727,12 @@ function renderTopPickSheet(i){
   if(tab==="visited"){
     bodyHtml=S.pkl.length
       ? S.pkl.map(function(p,k){
-          return '<button class="btn alt" style="margin-bottom:8px;text-align:left;display:flex;align-items:center;justify-content:space-between" onclick="setTop('+i+','+k+')"><span>'+esc(p.n)+'</span>'+dot(p)+'</button>';
+          var th=getTopPlacePhoto(p);
+          return '<button class="btn alt" style="margin-bottom:8px;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:10px" onclick="setTop('+i+','+k+')">' +
+            '<span style="display:flex;align-items:center;gap:10px;min-width:0">' +
+              (th?'<img src="'+th+'" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover;flex-shrink:0">':'') +
+              '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.n)+'</span>' +
+            '</span>'+dot(p)+'</button>';
         }).join("")
       : '<div class="sub" style="padding:12px 0">Tu n’as pas encore noté de restaurant. Utilise l’onglet « Rechercher » pour en choisir un directement !</div>';
   } else {
@@ -2735,9 +2744,13 @@ function renderTopPickSheet(i){
         bodyHtml+='<div class="sub" style="padding:10px 0">Aucun restaurant trouvé.</div>';
       } else {
         bodyHtml+=S.topPickRes.slice(0,12).map(function(p,idx){
-          return '<button class="btn alt" style="margin-bottom:8px;text-align:left" onclick="setTopFromSearch('+i+','+idx+')">' +
-            '<div style="font-weight:700;display:flex;align-items:center;gap:6px">'+esc(p.n)+dot(p)+'</div>' +
-            (p.a?'<div style="font-size:12px;opacity:.7;font-weight:400;margin-top:2px">'+esc(p.a)+'</div>':'') +
+          var th=p.gPhoto||"";
+          return '<button class="btn alt" style="margin-bottom:8px;text-align:left;display:flex;align-items:center;gap:10px" onclick="setTopFromSearch('+i+','+idx+')">' +
+            (th?'<img src="'+th+'" alt="" style="width:40px;height:40px;border-radius:8px;object-fit:cover;flex-shrink:0">':'') +
+            '<div style="min-width:0;flex:1">' +
+              '<div style="font-weight:700;display:flex;align-items:center;gap:6px">'+esc(p.n)+dot(p)+'</div>' +
+              (p.a?'<div style="font-size:12px;opacity:.7;font-weight:400;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.a)+'</div>':'') +
+            '</div>' +
           '</button>';
         }).join("");
       }
@@ -2749,8 +2762,8 @@ function renderTopPickSheet(i){
     '<div class="ov" onclick="closeSheet()"><div class="ovb" onclick="event.stopPropagation()" style="max-height:78vh;overflow:auto">' +
       '<div class="resto" style="margin-bottom:10px">Place n°'+(i+1)+'</div>' +
       '<div class="seg" style="margin-bottom:12px">' +
-        '<button class="chip '+(tab==="visited"?"on":"")+'" onclick="setTopPickTab('+i+',\'visited\')">Mes restos visités</button>' +
-        '<button class="chip '+(tab==="search"?"on":"")+'" onclick="setTopPickTab('+i+',\'search\')">Rechercher un resto</button>' +
+        '<button class="chip '+(tab==="visited"?"on":"")+'" onclick="setTopPickTab('+i+','visited')">Mes restos visités</button>' +
+        '<button class="chip '+(tab==="search"?"on":"")+'" onclick="setTopPickTab('+i+','search')">Rechercher un resto</button>' +
       '</div>' +
       bodyHtml +
       (S.top[i]?'<button class="btn alt" style="margin-top:4px;margin-bottom:8px;color:#d9534f" onclick="setTop('+i+',-1)">Retirer cette place</button>':'') +
@@ -3787,7 +3800,7 @@ function getTopPlacePhoto(p){
   var gpId=p.gPlaceId||(p.pid&&p.pid.indexOf("gp:")===0?p.pid.slice(3):null);
   var gDet=gpId?S.gDetailsCache[gpId]:null;
   var gGrp=gmap(allv())[keyOf(p)];
-  var ph=(gDet&&gDet.photo)||p.gPhoto||(gGrp&&gGrp.gPhoto)||"";
+  var ph=(gDet&&gDet.photo)||p.gPhoto||(gGrp&&gGrp.gPhoto)||p.photo||"";
   if(!ph&&gpId&&!S.gDetailsCache[gpId]){
     fetchGooglePlaceDetails(p);
   }
@@ -3795,7 +3808,7 @@ function getTopPlacePhoto(p){
 }
 function pfPod(i,arr,edit){
   var p=(arr||[])[i],act=edit?' onclick="pickTop('+i+')"':'';
-  var ph=(i<3&&p)?getTopPlacePhoto(p):"";
+  var ph=p?getTopPlacePhoto(p):"";
   var bg=ph
     ?'linear-gradient(180deg,rgba(0,0,0,.18) 20%,rgba(12,16,22,.85) 100%),url('+ph+')'
     :PFC[i];
@@ -3803,7 +3816,12 @@ function pfPod(i,arr,edit){
 }
 function pfRow(i,arr,edit){
   var p=(arr||[])[i],act=edit?' onclick="pickTop('+i+')"':'';
-  return '<div class="pf-cr" style="background:'+PFC[i]+'"'+act+'><span class="n">'+(i+1)+'</span><span class="t">'+(p?esc(p.n):(edit?'+ Choisir':'–'))+'</span></div>';
+  var ph=p?getTopPlacePhoto(p):"";
+  var bg=ph
+    ?'linear-gradient(90deg,rgba(12,16,22,.72),rgba(12,16,22,.45)),url('+ph+')'
+    :PFC[i];
+  var thumb=ph?'<img src="'+ph+'" alt="" class="pf-cr-th">':'';
+  return '<div class="pf-cr'+(ph?' has-photo':'')+'" style="background:'+bg+'"'+act+'><span class="n">'+(i+1)+'</span>'+thumb+'<span class="t">'+(p?esc(p.n):(edit?'+ Choisir':'–'))+'</span></div>';
 }
 function pfTop(arr,edit,title){
   var any=(arr||[]).some(Boolean);
