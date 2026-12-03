@@ -1575,13 +1575,15 @@ function place(p){
 
 function openNoteWithPlace(){
   if(!S.sel) return;
-  S.form.place = S.sel;
+  var p = S.sel;
+  S.form.place = p;
   S.form.cat = p.cat || getRestoCat(p.n, p.type, p.priceLunch, p.cuisine);
   S.form.cuisine = CUISINE_CAT_MAP[p.cat] ? p.cat : (p.cuisine || "");
   S.noteOpen = true;
   S.prevTab = S.tab;
   renderNoteSheet();
 }
+
 
 function mrow(ic,lb,s,c){return '<div class="row" style="margin-top:6px"><div>'+ic+' '+lb+'</div>'+(c?'<div><span class="stars">'+stars(s/c)+'</span> <span class="who">'+(s/c).toFixed(1)+'/5 · '+c+' avis</span></div>':'<span class="who">Pas encore d’avis</span>')+'</div>'}
 
