@@ -2664,6 +2664,7 @@ function pickTop(i){
     var ph=(gDet&&gDet.photo)||o.gPhoto||"";
     return{pid:o.pid,gPlaceId:gpId,n:o.n,a:o.a,lat:o.lat,lng:o.lng,cat:o.cat,gPhoto:ph,photo:ph};
   });
+  S.topPickSlot=i;
   S.topPickTab="visited";
   S.topPickQ="";
   S.topPickRes=null;
@@ -2671,32 +2672,67 @@ function pickTop(i){
   renderTopPickSheet(i);
 }
 function setTopPickTab(i, tab){
+  S.topPickSlot=i;
   S.topPickTab=tab;
   renderTopPickSheet(i);
   if(tab==="search"){
-    setTimeout(function(){var inp=document.getElementById("top-pick-inp");if(inp)inp.focus();},50);
+    setTimeout(function(){
+      var inp=document.getElementById("top-pick-inp");
+      if(inp){
+        inp.focus();
+        var len=inp.value.length;
+        try{inp.setSelectionRange(len,len);}catch(e){}
+      }
+    },40);
   }
 }
+var _topPickTimer=null;
+var _topPickReqId=0;
 function onTopPickSearch(i, val){
+  S.topPickSlot=i;
   S.topPickQ=val;
+  var clr=document.getElementById("top-pick-clr");
+  if(clr) clr.style.display=(val&&val.length)?"inline-flex":"none";
+  clearTimeout(_topPickTimer);
   var q=(val||"").trim();
   if(!q){
+    _topPickReqId++;
     S.topPickRes=null;
     S.topPickBusy=false;
-    renderTopPickSheet(i);
+    updateTopPickBody(i);
     return;
   }
   S.topPickBusy=true;
-  renderTopPickSheet(i);
-  searchPlaces(q).then(function(r){
-    S.topPickRes=r||[];
-    S.topPickBusy=false;
-    renderTopPickSheet(i);
-  }).catch(function(){
-    S.topPickRes=[];
-    S.topPickBusy=false;
-    renderTopPickSheet(i);
-  });
+  updateTopPickBody(i);
+  var reqId=++_topPickReqId;
+  _topPickTimer=setTimeout(function(){
+    searchPlaces(q).then(function(r){
+      if(reqId!==_topPickReqId)return;
+      S.topPickRes=r||[];
+      S.topPickBusy=false;
+      updateTopPickBody(i);
+    }).catch(function(){
+      if(reqId!==_topPickReqId)return;
+      S.topPickRes=[];
+      S.topPickBusy=false;
+      updateTopPickBody(i);
+    });
+  }, 240);
+}
+function onTopPickKeydown(i, e){
+  if(e && e.key==="Enter"){
+    e.preventDefault();
+    var inp=document.getElementById("top-pick-inp");
+    if(inp) inp.blur();
+  }
+}
+function clearTopPickSearch(i){
+  var inp=document.getElementById("top-pick-inp");
+  if(inp){
+    inp.value="";
+    inp.focus();
+  }
+  onTopPickSearch(i, "");
 }
 function setTopFromSearch(i, idx){
   var p=(S.topPickRes||[])[idx];
@@ -2721,54 +2757,97 @@ function applyTopChoice(i, rawPlace){
   if(gpId&&!p.gPhoto)fetchGooglePlaceDetails(p);
   render();
 }
+function topPickCardHTML(p, onclickAttr, photoUrl){
+  var ph=photoUrl||"";
+  var c=getRestoColor(p);
+  var bg=ph
+    ?'background-image:linear-gradient(180deg,rgba(0,0,0,.05),rgba(12,16,22,.35)),url('+ph+')'
+    :'background-image:linear-gradient(135deg,'+c+','+mixHex(c,"#192A3A",.6)+')';
+  var ini=esc((p.n||"?").charAt(0).toUpperCase());
+  var meta='';
+  if(p.c){
+    meta='<div class="nt-cr"><span class="s">★</span> '+p.avg.toFixed(1).replace(".",",")+' <small>· '+p.c+' avis</small></div>';
+  } else if(p.gRating){
+    meta='<div class="nt-cr"><small>Google</small> <span class="s">★</span> '+String(p.gRating).replace(".",",")+' <small>('+(p.gCount||0)+')</small></div>';
+  }
+  return '<div class="nt-card" onclick="'+onclickAttr+'">' +
+    '<div class="nt-th" style="'+bg+'">'+(ph?'':ini)+'</div>' +
+    '<div class="nt-cm">' +
+      '<div class="nt-cn"><span class="t">'+esc(p.n)+'</span>'+dot(p)+'</div>' +
+      (p.a?'<div class="nt-ca">'+esc(p.a)+'</div>':'') +
+      meta +
+    '</div>' +
+  '</div>';
+}
+function topPickBodyHTML(i){
+  var tab=S.topPickTab||"visited";
+  if(tab==="visited"){
+    if(!S.pkl.length){
+      return '<div class="nt-empty"><b>Aucun resto noté</b>Passe sur l’onglet « Rechercher » pour choisir un restaurant directement.</div>';
+    }
+    return S.pkl.map(function(p,k){
+      return topPickCardHTML(p, 'setTop('+i+','+k+')', getTopPlacePhoto(p));
+    }).join("");
+  }
+  if(S.topPickBusy){
+    return '<div class="nt-empty">Recherche en cours…</div>';
+  }
+  if(S.topPickRes===null){
+    return '<div class="nt-empty"><b>Choisir un restaurant</b>Tape le nom d’un restaurant pour l’ajouter à ta place n°'+(i+1)+'.</div>';
+  }
+  if(!S.topPickRes.length){
+    return '<div class="nt-empty"><b>Aucun resto trouvé</b>Essaie avec un autre nom ou une adresse.</div>';
+  }
+  return S.topPickRes.slice(0,12).map(function(p,idx){
+    return topPickCardHTML(p, 'setTopFromSearch('+i+','+idx+')', p.gPhoto||"");
+  }).join("");
+}
+function updateTopPickBody(i){
+  var body=document.getElementById("top-pick-body");
+  if(body){
+    body.innerHTML=topPickBodyHTML(i);
+  } else {
+    renderTopPickSheet(i);
+  }
+}
 function renderTopPickSheet(i){
   var tab=S.topPickTab||"visited";
-  var bodyHtml="";
-  if(tab==="visited"){
-    bodyHtml=S.pkl.length
-      ? S.pkl.map(function(p,k){
-          var th=getTopPlacePhoto(p);
-          return '<button class="btn alt" style="margin-bottom:8px;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:10px" onclick="setTop('+i+','+k+')">' +
-            '<span style="display:flex;align-items:center;gap:10px;min-width:0">' +
-              (th?'<img src="'+th+'" alt="" style="width:36px;height:36px;border-radius:8px;object-fit:cover;flex-shrink:0">':'') +
-              '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.n)+'</span>' +
-            '</span>'+dot(p)+'</button>';
-        }).join("")
-      : '<div class="sub" style="padding:12px 0">Tu n’as pas encore noté de restaurant. Utilise l’onglet « Rechercher » pour en choisir un directement !</div>';
-  } else {
-    bodyHtml='<input id="top-pick-inp" type="search" placeholder="Nom du restaurant, adresse…" value="'+esc(S.topPickQ||"")+'" oninput="onTopPickSearch('+i+',this.value)" style="margin-bottom:10px">';
-    if(S.topPickBusy){
-      bodyHtml+='<div class="sub" style="padding:10px 0">Recherche en cours…</div>';
-    } else if(S.topPickRes!==null){
-      if(!S.topPickRes.length){
-        bodyHtml+='<div class="sub" style="padding:10px 0">Aucun restaurant trouvé.</div>';
-      } else {
-        bodyHtml+=S.topPickRes.slice(0,12).map(function(p,idx){
-          var th=p.gPhoto||"";
-          return '<button class="btn alt" style="margin-bottom:8px;text-align:left;display:flex;align-items:center;gap:10px" onclick="setTopFromSearch('+i+','+idx+')">' +
-            (th?'<img src="'+th+'" alt="" style="width:40px;height:40px;border-radius:8px;object-fit:cover;flex-shrink:0">':'') +
-            '<div style="min-width:0;flex:1">' +
-              '<div style="font-weight:700;display:flex;align-items:center;gap:6px">'+esc(p.n)+dot(p)+'</div>' +
-              (p.a?'<div style="font-size:12px;opacity:.7;font-weight:400;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.a)+'</div>':'') +
-            '</div>' +
-          '</button>';
-        }).join("");
-      }
-    } else {
-      bodyHtml+='<div class="sub" style="padding:8px 0">Tape le nom d’un restaurant pour l’ajouter directement à ton Top 5.</div>';
-    }
-  }
+  var hasQ=!!(S.topPickQ&&S.topPickQ.length);
+  var searchBarHtml=(tab==="search")
+    ? '<div class="nt-search" style="padding:4px 16px 10px">' +
+        '<div class="nt-pill">' +
+          '<svg class="nt-svg" viewBox="0 0 24 24" style="opacity:.55"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
+          '<input id="top-pick-inp" type="search" enterkeyhint="done" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Nom du restaurant, adresse…" value="'+esc(S.topPickQ||"")+'" oninput="onTopPickSearch('+i+',this.value)" onkeydown="onTopPickKeydown('+i+',event)">' +
+          '<button type="button" id="top-pick-clr" class="mp-x" style="display:'+(hasQ?'inline-flex':'none')+'" onclick="clearTopPickSearch('+i+')">' +
+            '<svg class="nt-svg" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+          '</button>' +
+        '</div>' +
+      '</div>'
+    : '';
+  var footHtml=S.top[i]
+    ? '<div class="nt-foot"><button type="button" class="pf-btn" style="width:100%;padding:14px;border-radius:16px;color:#e05252;font-weight:700" onclick="setTop('+i+',-1)">Retirer cette place</button></div>'
+    : '';
   document.getElementById("sheet").innerHTML=
-    '<div class="ov" onclick="closeSheet()"><div class="ovb" onclick="event.stopPropagation()" style="max-height:78vh;overflow:auto">' +
-      '<div class="resto" style="margin-bottom:10px">Place n°'+(i+1)+'</div>' +
-      '<div class="seg" style="margin-bottom:12px">' +
-        '<button class="chip '+(tab==="visited"?"on":"")+'" onclick="setTopPickTab('+i+','visited')">Mes restos visités</button>' +
-        '<button class="chip '+(tab==="search"?"on":"")+'" onclick="setTopPickTab('+i+','search')">Rechercher un resto</button>' +
+    '<div class="ov" onclick="closeSheet()">' +
+      '<div class="nt-sheet" onclick="event.stopPropagation()" style="height:88vh">' +
+        '<div class="nt-hd">' +
+          '<button type="button" class="nt-x" onclick="closeSheet()" aria-label="Fermer">' +
+            '<svg class="nt-svg" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+          '</button>' +
+          '<div class="nt-title">Place n°'+(i+1)+'</div>' +
+          '<div class="nt-sp"></div>' +
+        '</div>' +
+        '<div style="padding:4px 16px 10px">' +
+          '<div class="nt-seg" style="margin:0">' +
+            '<button type="button" class="'+(tab==="visited"?"on":"")+'" onclick="setTopPickTab('+i+',\'visited\')">Mes restos visités</button>' +
+            '<button type="button" class="'+(tab==="search"?"on":"")+'" onclick="setTopPickTab('+i+',\'search\')">Rechercher un resto</button>' +
+          '</div>' +
+        '</div>' +
+        searchBarHtml +
+        '<div id="top-pick-body" class="nt-body">'+topPickBodyHTML(i)+'</div>' +
+        footHtml +
       '</div>' +
-      bodyHtml +
-      (S.top[i]?'<button class="btn alt" style="margin-top:4px;margin-bottom:8px;color:#d9534f" onclick="setTop('+i+',-1)">Retirer cette place</button>':'') +
-      '<button class="back" onclick="closeSheet()">Annuler</button>' +
-    '</div></div>';
+    '</div>';
 }
 function setTop(i,k){
   if(k<0){
