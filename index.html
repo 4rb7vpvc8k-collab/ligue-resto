@@ -2154,16 +2154,23 @@ function share(c){
   };
 
   window.bellyApplyVisChange = function(leagueId, nextVis){
-    const list = Array.isArray(window.LGX) ? window.LGX : (Array.isArray(window.leagues) ? window.leagues : []);
-    const lg = list.find(x => String(x.id) === String(leagueId));
-    if(!lg || !bellyIsLeagueAdmin(lg)) return;
-    lg.vis = nextVis;
-    if(typeof window.saveAll === 'function') window.saveAll();
-    else if(typeof window.save === 'function') window.save();
-    const modal = document.getElementById('bellyVisConfirmModal');
-    if(modal) modal.remove();
-    if(typeof window.render === 'function') window.render();
+     var code = String(leagueId || "").trim();
+     if(!code) return;
+     nextVis = (nextVis === "public") ? "public" : "private";
+     if(typeof S !== "undefined"){
+        S.leagueVis = S.leagueVis || {};
+        S.leagueVis[code] = nextVis;
+        if(S.fdb){
+           S.fdb.collection("leagues").doc(code).set({ vis: nextVis }, { merge: true }).catch(function(e){
+             console.warn("Erreur mise à jour visibilité ligue:", e);
+           });
+        }
+     }
+     var modal = document.getElementById("bellyVisModal");
+     if(modal) modal.remove();
+     if(typeof render === "function") render();
   };
+
 
   function bellyEnsureLeaguePickerInUI(){
   if(document.querySelector('.lgx-vis-box')) return;
