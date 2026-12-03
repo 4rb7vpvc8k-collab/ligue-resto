@@ -597,6 +597,44 @@ html.dark-mode .nt-chip.on,body.dark-mode .nt-chip.on{background:#F4F1E9;color:#
 }
 
 
+
+/* ===== Custom Belly Notifications (remplace alert/confirm natifs) ===== */
+.belly-noti-ov{position:fixed;inset:0;background:rgba(12,16,22,.62);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);z-index:20000;display:flex;align-items:center;justify-content:center;padding:20px;animation:bellyFadeIn .18s ease}
+@keyframes bellyFadeIn{from{opacity:0}to{opacity:1}}
+.belly-noti-card{width:100%;max-width:360px;background:var(--card,#F4F1E9);color:var(--tx,#192A3A);border:1.5px solid #E5B83F;border-radius:24px;padding:22px 20px 18px;box-shadow:0 20px 44px rgba(0,0,0,.38);text-align:left;animation:bellyPopIn .22s cubic-bezier(.22,1,.36,1)}
+@keyframes bellyPopIn{from{transform:scale(.93) translateY(8px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.belly-noti-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#192A3A;background:#E5B83F;padding:4px 10px;border-radius:99px;margin-bottom:10px}
+.belly-noti-msg{font-size:15.5px;line-height:1.45;font-weight:600;white-space:pre-line;word-break:break-word}
+.belly-noti-code{margin-top:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:14px;background:rgba(229,184,63,.16);border:1px dashed rgba(229,184,63,.65);font-weight:800;font-size:14px}
+.belly-noti-code button{border:0;background:#E5B83F;color:#192A3A;font-weight:800;font-size:12px;padding:6px 11px;border-radius:10px;cursor:pointer}
+.belly-noti-actions{margin-top:16px;display:flex;gap:10px;justify-content:flex-end}
+.belly-noti-btn{flex:1;border:0;border-radius:14px;padding:12px 14px;font-size:14.5px;font-weight:800;cursor:pointer;transition:transform .12s}
+.belly-noti-btn:active{transform:scale(.97)}
+.belly-noti-btn.pri{background:#E5B83F;color:#192A3A}
+.belly-noti-btn.sec{background:rgba(127,127,127,.16);color:inherit}
+.belly-noti-btn.danger{background:#E5484D;color:#fff}
+
+/* ===== Admin badge, cadenas ligue privée, modale visibilité ===== */
+.lgx-admin-tag{display:inline-block;margin-left:5px;font-size:11.5px;font-weight:800;color:#E5B83F;background:rgba(229,184,63,.16);padding:1px 7px;border-radius:99px;vertical-align:middle}
+.lgx-lock-pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:99px;background:rgba(244,241,233,.16);color:#F4F1E9}
+.lgx-lock-svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
+.lgx-modal-bg{position:fixed;inset:0;background:rgba(12,16,22,.66);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);z-index:19000;display:flex;align-items:center;justify-content:center;padding:18px}
+.lgx-modal-card{width:100%;max-width:380px;background:var(--card,#F4F1E9);color:var(--tx,#192A3A);border:1.5px solid #E5B83F;border-radius:24px;padding:20px;box-shadow:0 20px 44px rgba(0,0,0,.38)}
+.lgx-modal-warn{margin:12px 0;padding:12px;border-radius:14px;background:rgba(229,184,63,.15);border:1px solid rgba(229,184,63,.45);font-size:13.5px;line-height:1.42}
+.lgx-modal-check{display:flex;align-items:flex-start;gap:10px;font-size:13px;line-height:1.38;cursor:pointer;margin:10px 0 16px}
+.lgx-modal-check input{margin-top:2px;accent-color:#E5B83F;width:17px;height:17px;flex-shrink:0}
+.lgx-modal-actions{display:flex;gap:10px}
+.lgx-btn-sec,.lgx-btn-gold{flex:1;border:0;border-radius:14px;padding:12px;font-size:14px;font-weight:800;cursor:pointer}
+.lgx-btn-sec{background:rgba(127,127,127,.16);color:inherit}
+.lgx-btn-gold{background:#E5B83F;color:#192A3A}
+.lgx-btn-gold:disabled{opacity:.42;cursor:not-allowed}
+.pf-lg-row{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:18px;background:rgba(127,127,127,.08);margin-bottom:10px;cursor:pointer;border:1px solid var(--bd,rgba(127,127,127,.18))}
+.pf-lg-av{width:44px;height:44px;border-radius:14px;background:#192A3A;color:#F4F1E9;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;flex-shrink:0;background-size:cover;background-position:center}
+.pf-lg-meta{flex:1;min-width:0}
+.pf-lg-nm{font-weight:800;font-size:15.5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pf-lg-sub{font-size:12.5px;opacity:.7;margin-top:2px}
+.pf-lg-badge{font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;background:rgba(229,184,63,.2);color:#E5B83F}
+
 </style> 
 
 
@@ -741,7 +779,7 @@ var S={
   filt:{rad:3000,cats:[],cuisine:[],sort:"auto"},smode:"poi",sc:null,slabel:"",col:"",
   likes:[],wish:[],friends:[],followers:[],ignoredFollows:[],userSearchQ:"",userSearchRes:null,userSearchBusy:false,
   top:[null,null,null,null,null],bio:"",pt:"prof",sub:null,pkl:[],tab:"home",hl:[],pv:"rev",mapC:null,
-  pseudo:"",uid:"",leagues:[],league:"",leagueNames:{},leaguePhotos:{},leagueNotifs:{},photoTargetLeague:"",leagueOpen:false,lgTab:"leagues",fv:"friends",pendingJoin:"",
+  pseudo:"",uid:"",leagues:[],league:"",leagueNames:{},leaguePhotos:{},leagueNotifs:{},leagueMeta:{},viewUserLeagues:[],photoTargetLeague:"",leagueOpen:false,lgTab:"leagues",fv:"friends",pendingJoin:"",
   all:[],priv:{},unsubs:{},unsubFollows:null,lv:"feed",
   form:{note:0,st:[],vis:"pub",tls:[],cat:"trad_low",cuisine:""},
   pf:"all",flags:{},blocked:[],rvl:[],rx:null,guest:false,authReady:false,profLoaded:false,errMsg:"",
@@ -784,10 +822,133 @@ S.pseudo=ls("lr_pseudo")||"";S.league=ls("lr_league")||"";
 try{S.leagues=JSON.parse(ls("lr_leagues")||"[]")}catch(e){}
 try{S.leagueNames=JSON.parse(ls("lr_league_names")||"{}")}catch(e){}
 try{S.leagueNotifs=JSON.parse(ls("lr_league_notifs")||"{}")}catch(e){}
+try{S.leagueMeta=JSON.parse(ls("lr_league_meta")||"{}")}catch(e){}
 S.dept=ls("lr_dept")||"";try{S.blocked=JSON.parse(ls("lr_blocked")||"[]");S.likes=JSON.parse(ls("lr_likes")||"[]");S.wish=JSON.parse(ls("lr_wish")||"[]");S.friends=JSON.parse(ls("lr_friends")||"[]");S.ignoredFollows=JSON.parse(ls("lr_ignored_follows")||"[]");S.top=JSON.parse(ls("lr_top")||"[null,null,null,null,null]")}catch(e){}S.bio=ls("lr_bio")||"";S.col=ls("lr_col")||"";if(!S.col){S.col=newColor();ls("lr_col",S.col)}try{S.home=JSON.parse(ls("lr_home")||"null")}catch(e){}
 if(S.league&&S.leagues.indexOf(S.league)<0)S.leagues.push(S.league);
-function save(){ls("lr_pseudo",S.pseudo);ls("lr_league",S.league);ls("lr_leagues",JSON.stringify(S.leagues));ls("lr_league_names",JSON.stringify(S.leagueNames||{}));ls("lr_league_notifs",JSON.stringify(S.leagueNotifs||{}));ls("lr_dept",S.dept||"");ls("lr_blocked",JSON.stringify(S.blocked));ls("lr_likes",JSON.stringify(S.likes));ls("lr_wish",JSON.stringify(S.wish));ls("lr_friends",JSON.stringify(S.friends));ls("lr_ignored_follows",JSON.stringify(S.ignoredFollows||[]));ls("lr_top",JSON.stringify(S.top));ls("lr_bio",S.bio||"");ls("lr_col",S.col||"");ls("lr_home",JSON.stringify(S.home||null));
+function save(){ls("lr_pseudo",S.pseudo);ls("lr_league",S.league);ls("lr_leagues",JSON.stringify(S.leagues));ls("lr_league_names",JSON.stringify(S.leagueNames||{}));ls("lr_league_notifs",JSON.stringify(S.leagueNotifs||{}));ls("lr_league_meta",JSON.stringify(S.leagueMeta||{}));ls("lr_dept",S.dept||"");ls("lr_blocked",JSON.stringify(S.blocked));ls("lr_likes",JSON.stringify(S.likes));ls("lr_wish",JSON.stringify(S.wish));ls("lr_friends",JSON.stringify(S.friends));ls("lr_ignored_follows",JSON.stringify(S.ignoredFollows||[]));ls("lr_top",JSON.stringify(S.top));ls("lr_bio",S.bio||"");ls("lr_col",S.col||"");ls("lr_home",JSON.stringify(S.home||null));
 if(S.user&&!S.user.isAnonymous&&S.fdb)S.fdb.collection("profiles").doc(S.user.uid).set({pseudo:S.pseudo,leagues:S.leagues,leagueNames:S.leagueNames||{},leagueNotifs:S.leagueNotifs||{},dept:S.dept||"",home:S.home||null,blocked:S.blocked,likes:S.likes,wish:S.wish,friends:S.friends,ignoredFollows:S.ignoredFollows||[],top:S.top,bio:S.bio||"",col:S.col||""}).catch(function(){})}
+// --- Notifications intégrées Belly (remplace les alertes natives) ---
+window.bellyAlert = function(msg, opts){
+  opts = opts || {};
+  var old = document.getElementById("belly-noti-modal");
+  if(old) old.remove();
+  var text = String(msg || "");
+  var codeMatch = text.match(/LG-[A-Z0-9]{4}-[A-Z0-9]{4}/i);
+  var code = opts.code || (codeMatch ? codeMatch[0].toUpperCase() : "");
+  var wrap = document.createElement("div");
+  wrap.id = "belly-noti-modal";
+  wrap.className = "belly-noti-ov";
+  wrap.onclick = function(){ wrap.remove(); };
+  var codeBox = code
+    ? '<div class="belly-noti-code"><span>' + esc(code) + '</span><button type="button" id="belly-noti-copy">Copier le code</button></div>'
+    : '';
+  wrap.innerHTML =
+    '<div class="belly-noti-card" onclick="event.stopPropagation()">' +
+      '<div class="belly-noti-badge">Belly</div>' +
+      '<div class="belly-noti-msg">' + esc(text) + '</div>' +
+      codeBox +
+      '<div class="belly-noti-actions">' +
+        '<button type="button" class="belly-noti-btn pri" id="belly-noti-ok">' + esc(opts.okText || "Compris") + '</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(wrap);
+  var okBtn = document.getElementById("belly-noti-ok");
+  if(okBtn) okBtn.onclick = function(){ wrap.remove(); if(typeof opts.onClose === "function") opts.onClose(); };
+  var cpBtn = document.getElementById("belly-noti-copy");
+  if(cpBtn){
+    cpBtn.onclick = function(){
+      try{ navigator.clipboard.writeText(code); }catch(e){}
+      cpBtn.textContent = "Copié ✓";
+    };
+  }
+};
+
+window.bellyConfirm = function(msg, onConfirm, opts){
+  opts = opts || {};
+  var old = document.getElementById("belly-noti-modal");
+  if(old) old.remove();
+  var wrap = document.createElement("div");
+  wrap.id = "belly-noti-modal";
+  wrap.className = "belly-noti-ov";
+  wrap.onclick = function(){ wrap.remove(); };
+  wrap.innerHTML =
+    '<div class="belly-noti-card" onclick="event.stopPropagation()">' +
+      '<div class="belly-noti-badge">Confirmation</div>' +
+      '<div class="belly-noti-msg">' + esc(String(msg || "")) + '</div>' +
+      '<div class="belly-noti-actions">' +
+        '<button type="button" class="belly-noti-btn sec" id="belly-noti-cancel">' + esc(opts.cancelText || "Annuler") + '</button>' +
+        '<button type="button" class="belly-noti-btn ' + (opts.danger ? 'danger' : 'pri') + '" id="belly-noti-yes">' + esc(opts.confirmText || "Confirmer") + '</button>' +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(wrap);
+  document.getElementById("belly-noti-cancel").onclick = function(){ wrap.remove(); };
+  document.getElementById("belly-noti-yes").onclick = function(){
+    wrap.remove();
+    if(typeof onConfirm === "function") onConfirm();
+  };
+};
+
+window.alert = function(msg){ window.bellyAlert(msg); };
+
+function getLeagueMeta(code){
+  if(!S.leagueMeta) S.leagueMeta = {};
+  return S.leagueMeta[code] || {};
+}
+
+function setLeagueMeta(code, patch){
+  if(!S.leagueMeta) S.leagueMeta = {};
+  var prev = S.leagueMeta[code] || {};
+  S.leagueMeta[code] = Object.assign({}, prev, patch || {});
+  if(S.leagueMeta[code].name) S.leagueNames[code] = S.leagueMeta[code].name;
+  if(S.leagueMeta[code].coverPhoto) S.leaguePhotos[code] = S.leagueMeta[code].coverPhoto;
+}
+
+function isLeagueAdmin(code, uid){
+  var u = uid || S.uid;
+  if(!code || !u) return false;
+  var meta = getLeagueMeta(code);
+  var adminId = meta.adminId || meta.createdBy || (Array.isArray(meta.members) && meta.members[0]) || "";
+  return adminId === u;
+}
+
+function isLeaguePrivate(code){
+  var meta = getLeagueMeta(code);
+  return meta.vis === "private";
+}
+
+function lockIconHTML(){
+  return '<svg class="lgx-lock-svg" viewBox="0 0 24 24" aria-label="Ligue privée"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>';
+}
+
+function syncUserInLeagueDoc(code){
+  if(!S.fdb || !S.uid || !code) return;
+  var ref = S.fdb.collection("leagues").doc(code);
+  ref.get().then(function(doc){
+    var d = doc.exists ? (doc.data() || {}) : {};
+    var members = Array.isArray(d.members) ? d.members.slice() : [];
+    if(members.indexOf(S.uid) < 0) members.push(S.uid);
+    var profiles = Object.assign({}, d.memberProfiles || {});
+    profiles[S.uid] = {
+      uid: S.uid,
+      pseudo: S.pseudo || "Membre",
+      col: S.col || hashColor(String(S.uid))
+    };
+    var patch = {
+      code: code,
+      members: members,
+      memberProfiles: profiles
+    };
+    if(!d.adminId && !d.createdBy){
+      patch.adminId = S.uid;
+      patch.createdBy = S.uid;
+    }
+    if(!d.vis) patch.vis = "public";
+    ref.set(patch, {merge: true}).catch(function(){});
+    setLeagueMeta(code, Object.assign({}, d, patch));
+    save();
+  }).catch(function(){});
+}
+
 
 // --- Notifications par ligue ---
 function getLeagueNotif(code){
@@ -905,16 +1066,19 @@ function processPendingJoin(){
       var d = doc.data() || {};
       if(d.name) S.leagueNames[code] = d.name;
       if(d.coverPhoto) S.leaguePhotos[code] = d.coverPhoto;
+      setLeagueMeta(code, d);
+      syncUserInLeagueDoc(code);
       pick(code);
-      alert("Tu as rejoint la ligue « " + leagueLabel(code) + " » !");
+      bellyAlert("Tu as rejoint la ligue « " + leagueLabel(code) + " » !");
       return;
     }
     return S.fdb.collection("leagues/"+code+"/reviews").limit(1).get().then(function(q){
       if(!q.empty){
+        syncUserInLeagueDoc(code);
         pick(code);
-        alert("Tu as rejoint la ligue « " + leagueLabel(code) + " » !");
+        bellyAlert("Tu as rejoint la ligue « " + leagueLabel(code) + " » !");
       } else {
-        alert("Ce lien d'invitation est invalide ou la ligue n'existe plus.");
+        bellyAlert("Ce lien d'invitation est invalide ou la ligue n'existe plus.");
       }
     });
   }).catch(function(){});
@@ -1949,21 +2113,28 @@ function dismissFollowNotif(encUid){
 function createLeague(){
   var nameEl = document.getElementById("lgn");
   var customName = nameEl ? nameEl.value.trim().slice(0, 40) : "";
+  var vis = bellyGetLeagueVis();
+  var myProf = {};
+  if(S.uid) myProf[S.uid] = {uid: S.uid, pseudo: S.pseudo || "Moi", col: S.col || hashColor(String(S.uid))};
   if(!S.fdb){
     var fallbackCode = genUniqueLeagueCode();
     if(customName) S.leagueNames[fallbackCode] = customName;
-    if(customName) S.leagueNames[fallbackCode] = customName;
-S.leagueAdmins = S.leagueAdmins || {};
-S.leagueAdmins[fallbackCode] = S.uid || ME.id;
-S.leagueVis = S.leagueVis || {};
-S.leagueVis[fallbackCode] = bellyGetLeagueVis();
-
+    setLeagueMeta(fallbackCode, {
+      code: fallbackCode,
+      name: customName || "",
+      createdBy: S.uid,
+      adminId: S.uid,
+      vis: vis,
+      members: S.uid ? [S.uid] : [],
+      memberProfiles: myProf
+    });
+    closeSheet();
     pick(fallbackCode);
-    alert("Nouvelle ligue créée ! Code : " + fallbackCode);
+    bellyAlert("Ligue créée ! Partage le code " + fallbackCode + " ou le lien d’invitation.", {code: fallbackCode});
     return;
   }
   function tryGenerate(attempts){
-    if(attempts <= 0){ alert("Impossible de générer un code unique, réessaie."); return; }
+    if(attempts <= 0){ bellyAlert("Impossible de générer un code unique, réessaie."); return; }
     var code = genUniqueLeagueCode();
     var ref = S.fdb.collection("leagues").doc(code);
     ref.get().then(function(doc){
@@ -1971,30 +2142,46 @@ S.leagueVis[fallbackCode] = bellyGetLeagueVis();
         tryGenerate(attempts - 1);
         return;
       }
-    var payload = {
-       code: code,
-       name: customName || "",
-       createdBy: S.uid,
-       adminId: S.uid,
-       vis: bellyGetLeagueVis(),
-       createdAt: Date.now()
-    };
-
+      var payload = {
+        code: code,
+        name: customName || "",
+        createdBy: S.uid,
+        adminId: S.uid,
+        vis: vis,
+        members: S.uid ? [S.uid] : [],
+        memberProfiles: myProf,
+        createdAt: Date.now()
+      };
       ref.set(payload).then(function(){
         if(customName) S.leagueNames[code] = customName;
+        setLeagueMeta(code, payload);
+        closeSheet();
         pick(code);
-        alert("Ligue créée ! Partage le code " + code + " ou le lien d’invitation.");
+        bellyAlert("Ligue créée ! Partage le code " + code + " ou le lien d’invitation.", {code: code});
       }).catch(function(){
-        alert("Création impossible pour le moment.");
+        bellyAlert("Création impossible pour le moment.");
       });
     }).catch(function(){
-      alert("Erreur de connexion.");
+      bellyAlert("Erreur de connexion.");
     });
   }
   tryGenerate(5);
 }
 
-function leaveLeague(c){if(!confirm("Quitter la ligue « "+leagueLabel(c)+" » ?"))return;var i=S.leagues.indexOf(c);if(i>-1)S.leagues.splice(i,1);if(S.unsubs[c]){try{S.unsubs[c]()}catch(e){}delete S.unsubs[c]}delete S.priv[c];if(S.leagueNames&&S.leagueNames[c])delete S.leagueNames[c];if(S.leaguePhotos&&S.leaguePhotos[c])delete S.leaguePhotos[c];if(S.leagueNotifs&&S.leagueNotifs[c])delete S.leagueNotifs[c];if(S.form.tls)S.form.tls=S.form.tls.filter(function(x){return x!==c});if(S.league===c)S.league=S.leagues[0]||"";S.leagueOpen=false;save();render()}
+function leaveLeague(c){
+  bellyConfirm("Quitter la ligue « "+leagueLabel(c)+" » ?", function(){
+    var i=S.leagues.indexOf(c);if(i>-1)S.leagues.splice(i,1);
+    if(S.unsubs[c]){try{S.unsubs[c]()}catch(e){}delete S.unsubs[c]}
+    delete S.priv[c];
+    if(S.leagueNames&&S.leagueNames[c])delete S.leagueNames[c];
+    if(S.leaguePhotos&&S.leaguePhotos[c])delete S.leaguePhotos[c];
+    if(S.leagueNotifs&&S.leagueNotifs[c])delete S.leagueNotifs[c];
+    if(S.leagueMeta&&S.leagueMeta[c])delete S.leagueMeta[c];
+    if(S.form.tls)S.form.tls=S.form.tls.filter(function(x){return x!==c});
+    if(S.league===c)S.league=S.leagues[0]||"";
+    S.leagueOpen=false;save();render();
+  }, {danger:true, confirmText:"Quitter"});
+}
 
 function join(){
   var inp = document.getElementById("lg");
@@ -2005,13 +2192,14 @@ function join(){
     try { l = decodeURIComponent(m[1]); } catch(e){ l = m[1]; }
   }
   l = l.trim().toUpperCase().replace(/\s+/g,"-").replace(/[\/.]/g,"");
-  if(!l){alert("Entre un code de ligue");return}
+  if(!l){bellyAlert("Entre un code de ligue.");return}
   if(S.leagues.indexOf(l) > -1){
+    closeSheet();
     pick(l);
     return;
   }
   if(!S.fdb){
-    alert("Connexion requise pour vérifier qu'une ligue existe avec ce code.");
+    bellyAlert("Connexion requise pour vérifier qu'une ligue existe avec ce code.");
     return;
   }
   S.fdb.collection("leagues").doc(l).get().then(function(doc){
@@ -2019,18 +2207,25 @@ function join(){
       var d = doc.data() || {};
       if(d.name) S.leagueNames[l] = d.name;
       if(d.coverPhoto) S.leaguePhotos[l] = d.coverPhoto;
+      setLeagueMeta(l, d);
+      syncUserInLeagueDoc(l);
+      closeSheet();
       pick(l);
+      bellyAlert("Tu as rejoint la ligue « " + leagueLabel(l) + " » !");
       return;
     }
     return S.fdb.collection("leagues/"+l+"/reviews").limit(1).get().then(function(q){
       if(!q.empty){
+        syncUserInLeagueDoc(l);
+        closeSheet();
         pick(l);
+        bellyAlert("Tu as rejoint la ligue « " + leagueLabel(l) + " » !");
       } else {
-        alert("Aucune ligue trouvée avec le code « " + l + " ». Vérifie le code exact ou crée une nouvelle ligue.");
+        bellyAlert("Aucune ligue trouvée avec le code « " + l + " ». Vérifie le code exact ou crée une nouvelle ligue.");
       }
     });
   }).catch(function(){
-    alert("Vérification impossible pour le moment.");
+    bellyAlert("Vérification impossible pour le moment.");
   });
 }
 
@@ -2051,14 +2246,14 @@ function share(c){
   } catch(e){}
   try {
     navigator.clipboard.writeText(url);
-    alert("Lien d'invitation copié (Code : " + c + ") :\n" + url);
+    bellyAlert("Lien d'invitation copié !\nPartage le code " + c + " avec tes amis.", {code: c});
   } catch(e){
-    prompt("Copie ce lien d'invitation (Code : " + c + ") :", url);
+    bellyAlert("Partage le code " + c + " avec tes amis pour rejoindre la ligue.", {code: c});
   }
 }
 
 (function(){
-  let selectedLeagueVis = 'public';
+  var selectedLeagueVis = 'public';
 
   window.bellyGetLeagueVis = function(){
     return selectedLeagueVis;
@@ -2066,7 +2261,7 @@ function share(c){
 
   window.bellySetLeagueVis = function(vis){
     selectedLeagueVis = vis === 'private' ? 'private' : 'public';
-    document.querySelectorAll('.lgx-vis-opt').forEach(btn => {
+    document.querySelectorAll('.lgx-vis-opt').forEach(function(btn){
       btn.classList.toggle('on', btn.dataset.vis === selectedLeagueVis);
     });
   };
@@ -2085,59 +2280,26 @@ function share(c){
     '</div>';
   };
 
-  window.bellyIsLeagueAdmin = function(lg, uid = (window.ME && ME.id)){
-    if(!lg || !uid) return false;
-    const adminId = lg.adminId || (Array.isArray(lg.members) ? lg.members[0] : null);
-    return adminId === uid;
-  };
-
-  window.bellyCanSeeLeague = function(lg, uid = (window.ME && ME.id)){
-    if(!lg) return false;
-    const vis = lg.vis || 'public';
-    if(vis === 'public') return true;
-    return Array.isArray(lg.members) && lg.members.includes(uid);
-  };
-
-  window.bellyLeagueLockedHTML = function(){
-    return '<div class="lgx-lock-box">' +
-      '<div style="font-weight:800;font-size:16px;margin-bottom:6px">Ligue privée</div>' +
-      '<div style="font-size:13.5px;opacity:.8">Rejoins cette ligue avec son code ou sur invitation pour voir le classement et les avis.</div>' +
-    '</div>';
-  };
-
-  window.bellyLeagueAdminBoxHTML = function(lg){
-    if(!lg || !bellyIsLeagueAdmin(lg)) return '';
-    const vis = lg.vis || 'public';
-    const label = vis === 'public' ? 'Publique (classement & avis visibles)' : 'Privée (classement & avis cachés)';
-    return '<div style="margin:12px 0;padding:14px;border-radius:16px;border:1px solid var(--bd,rgba(127,127,127,.25));background:rgba(127,127,127,.06)">' +
-      '<div style="font-weight:800;font-size:14px">Visibilité de la ligue</div>' +
-      '<div style="font-size:13px;opacity:.8;margin:4px 0 10px">Statut actuel : <b>' + label + '</b></div>' +
-      '<button type="button" class="lgx-btn-gold" onclick="bellyOpenVisConfirm(\'' + String(lg.id || '') + '\')">Changer la visibilité</button>' +
-    '</div>';
-  };
-
-  window.bellyOpenVisConfirm = function(leagueId){
-    const list = Array.isArray(window.LGX) ? window.LGX : (Array.isArray(window.leagues) ? window.leagues : []);
-    const lg = list.find(x => String(x.id) === String(leagueId));
-    if(!lg || !bellyIsLeagueAdmin(lg)) return;
-
-    const currentVis = lg.vis || 'public';
-    const nextVis = currentVis === 'public' ? 'private' : 'public';
-    const warn = nextVis === 'public'
+  window.bellyOpenVisConfirm = function(code){
+    if(!code || !isLeagueAdmin(code)) return;
+    var currentVis = isLeaguePrivate(code) ? 'private' : 'public';
+    var nextVis = currentVis === 'public' ? 'private' : 'public';
+    var warn = nextVis === 'public'
       ? 'En passant la ligue en <b>publique</b>, son classement et ses avis deviendront visibles par les personnes extérieures.'
       : 'En passant la ligue en <b>privée</b>, le classement et les avis seront masqués aux personnes extérieures.';
-    const ackText = nextVis === 'public'
+    var ackText = nextVis === 'public'
       ? 'Je comprends que le classement et les avis de la ligue seront visibles par tous.'
       : 'Je comprends que le classement et les avis seront masqués aux personnes extérieures.';
 
-    const old = document.getElementById('bellyVisConfirmModal');
+    var old = document.getElementById('bellyVisConfirmModal');
     if(old) old.remove();
 
-    const wrap = document.createElement('div');
+    var wrap = document.createElement('div');
     wrap.id = 'bellyVisConfirmModal';
     wrap.className = 'lgx-modal-bg';
+    wrap.onclick = function(){ wrap.remove(); };
     wrap.innerHTML =
-      '<div class="lgx-modal-card">' +
+      '<div class="lgx-modal-card" onclick="event.stopPropagation()">' +
         '<div style="font-weight:800;font-size:17px">Passer en ' + (nextVis === 'public' ? 'ligue publique' : 'ligue privée') + '</div>' +
         '<div class="lgx-modal-warn">' + warn + '</div>' +
         '<label class="lgx-modal-check">' +
@@ -2146,46 +2308,24 @@ function share(c){
         '</label>' +
         '<div class="lgx-modal-actions">' +
           '<button type="button" class="lgx-btn-sec" onclick="document.getElementById(\'bellyVisConfirmModal\').remove()">Annuler</button>' +
-          '<button type="button" id="bellyVisGoBtn" class="lgx-btn-gold" disabled onclick="bellyApplyVisChange(\'' + String(lg.id) + '\',\'' + nextVis + '\')">Confirmer</button>' +
+          '<button type="button" id="bellyVisGoBtn" class="lgx-btn-gold" disabled onclick="bellyApplyVisChange(\'' + esc(code) + '\',\'' + nextVis + '\')">Confirmer</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(wrap);
   };
 
-  window.bellyApplyVisChange = function(leagueId, nextVis){
-    const list = Array.isArray(window.LGX) ? window.LGX : (Array.isArray(window.leagues) ? window.leagues : []);
-    const lg = list.find(x => String(x.id) === String(leagueId));
-    if(!lg || !bellyIsLeagueAdmin(lg)) return;
-    lg.vis = nextVis;
-    if(typeof window.saveAll === 'function') window.saveAll();
-    else if(typeof window.save === 'function') window.save();
-    const modal = document.getElementById('bellyVisConfirmModal');
+  window.bellyApplyVisChange = function(code, nextVis){
+    if(!code || !isLeagueAdmin(code)) return;
+    setLeagueMeta(code, {vis: nextVis});
+    save();
+    if(S.fdb){
+      S.fdb.collection('leagues').doc(code).set({vis: nextVis, updatedAt: Date.now()}, {merge: true}).catch(function(){});
+    }
+    var modal = document.getElementById('bellyVisConfirmModal');
     if(modal) modal.remove();
-    if(typeof window.render === 'function') window.render();
+    bellyAlert(nextVis === 'public' ? 'La ligue est maintenant publique.' : 'La ligue est maintenant privée.');
+    render();
   };
-
-  function bellyEnsureLeaguePickerInUI(){
-  if(document.querySelector('.lgx-vis-box')) return;
-  const labels = Array.from(document.querySelectorAll('button, div, span, h2, h3'));
-  const createBtn = labels.find(el =>
-    el.tagName === 'BUTTON' && /cr[eé]er la ligue/i.test((el.textContent || '').trim())
-  );
-  if(!createBtn || !createBtn.parentElement) return;
-
-  const box = document.createElement('div');
-  box.innerHTML = bellyLeagueVisPickerHTML();
-  createBtn.parentElement.insertBefore(box.firstElementChild, createBtn);
-}
-
-const bellyObserver = new MutationObserver(() => {
-  bellyEnsureLeaguePickerInUI();
-});
-
-document.addEventListener('DOMContentLoaded', () => {
-  bellyEnsureLeaguePickerInUI();
-  bellyObserver.observe(document.body, { childList: true, subtree: true });
-});
-
 })();
 
 
@@ -2343,9 +2483,58 @@ function delFriend(uid){
   render();
 }
 
+function fetchUserLeaguesForProfile(uid, profData){
+  var codes = Array.isArray(profData && profData.leagues) ? profData.leagues.slice() : [];
+  var pNames = (profData && profData.leagueNames) || {};
+  S.viewUserLeagues = codes.map(function(code){
+    var m = getLeagueMeta(code);
+    return {
+      code: code,
+      name: pNames[code] || m.name || leagueLabel(code),
+      vis: m.vis || "public",
+      memberCount: Array.isArray(m.members) && m.members.length ? m.members.length : 1,
+      coverPhoto: m.coverPhoto || (S.leaguePhotos && S.leaguePhotos[code]) || "",
+      inCommon: S.leagues.indexOf(code) > -1
+    };
+  });
+  render();
+  if(!S.fdb || !codes.length) return;
+  Promise.all(codes.map(function(code){
+    return S.fdb.collection("leagues").doc(code).get().then(function(doc){
+      var d = doc.exists ? (doc.data() || {}) : {};
+      if(doc.exists) setLeagueMeta(code, d);
+      var mems = Array.isArray(d.members) ? d.members : [];
+      var mCount = mems.length || (d.memberProfiles ? Object.keys(d.memberProfiles).length : 1);
+      return {
+        code: code,
+        name: d.name || pNames[code] || leagueLabel(code),
+        vis: d.vis || "public",
+        memberCount: Math.max(1, mCount),
+        coverPhoto: d.coverPhoto || "",
+        inCommon: S.leagues.indexOf(code) > -1
+      };
+    }).catch(function(){
+      var m = getLeagueMeta(code);
+      return {
+        code: code,
+        name: pNames[code] || m.name || leagueLabel(code),
+        vis: m.vis || "public",
+        memberCount: Array.isArray(m.members) && m.members.length ? m.members.length : 1,
+        coverPhoto: m.coverPhoto || "",
+        inCommon: S.leagues.indexOf(code) > -1
+      };
+    });
+  })).then(function(items){
+    if(S.viewUser && S.viewUser.uid === uid){
+      S.viewUserLeagues = items;
+      render();
+    }
+  });
+}
+
 function openUser(encUid,encPseudo){var uid=decodeURIComponent(encUid),pseudo=decodeURIComponent(encPseudo);
-if(!uid||uid===S.uid){go("me");return}S.viewUser={uid:uid,pseudo:pseudo};S.viewProf=null;S.viewPt="prof";S.viewSub=null;S.tab="me";render();
-if(S.fdb)S.fdb.collection("profiles").doc(uid).get().then(function(d){if(S.viewUser&&S.viewUser.uid===uid){S.viewProf=d.exists?d.data():{};render()}}).catch(function(){})}
+if(!uid||uid===S.uid){go("me");return}S.viewUser={uid:uid,pseudo:pseudo};S.viewProf=null;S.viewPt="prof";S.viewSub=null;S.viewUserLeagues=[];S.tab="me";render();
+if(S.fdb)S.fdb.collection("profiles").doc(uid).get().then(function(d){if(S.viewUser&&S.viewUser.uid===uid){S.viewProf=d.exists?d.data():{};fetchUserLeaguesForProfile(uid, S.viewProf);render()}}).catch(function(){})}
 
 function hp(p){return S.hl.push(p)-1}
 function pc(p, meta, bg, big) {
@@ -2692,6 +2881,10 @@ function subL(){
         if(d.name) S.leagueNames[c] = d.name;
         if(d.coverPhoto) S.leaguePhotos[c] = d.coverPhoto;
         else delete S.leaguePhotos[c];
+        setLeagueMeta(c, d);
+        if(S.uid && (!Array.isArray(d.members) || d.members.indexOf(S.uid) < 0)){
+          syncUserInLeagueDoc(c);
+        }
         save();
         refresh();
       }
@@ -2934,10 +3127,25 @@ function lgIni(s){return esc((s||"?").charAt(0).toUpperCase())}
 
 function lgMembers(c){
   var map={};
+  var meta=getLeagueMeta(c);
+  if(meta.memberProfiles && typeof meta.memberProfiles === "object"){
+    Object.keys(meta.memberProfiles).forEach(function(uid){
+      if(!uid || isB(uid)) return;
+      var mp = meta.memberProfiles[uid] || {};
+      map[uid] = {uid: uid, pseudo: mp.pseudo || "Membre", col: mp.col || hashColor(String(uid))};
+    });
+  }
+  if(Array.isArray(meta.members)){
+    meta.members.forEach(function(uid){
+      if(!uid || isB(uid) || map[uid]) return;
+      map[uid] = {uid: uid, pseudo: "Membre", col: hashColor(String(uid))};
+    });
+  }
   if(S.uid)map[S.uid]={uid:S.uid,pseudo:S.pseudo||"Moi",col:S.col||hashColor(String(S.uid))};
   lrev(c).forEach(function(x){
     if(!x.uid||isB(x.uid))return;
     if(!map[x.uid])map[x.uid]={uid:x.uid,pseudo:x.pseudo||"Membre",col:x.col||colOf(x)};
+    else if(x.pseudo) map[x.uid].pseudo = x.pseudo;
   });
   return Object.keys(map).map(function(k){return map[k]});
 }
@@ -2970,6 +3178,7 @@ function openLgSheet(){
   document.getElementById("sheet").innerHTML='<div class="ov" onclick="closeSheet()"><div class="ovb lgx-sheet" id="lg-sheet" onclick="event.stopPropagation()">'+
     '<h3 class="lgx-sheet-t">Nouvelle ligue</h3>'+
     '<input id="lgn" placeholder="Nom de la ligue (ex. Team Burger)">'+
+    bellyLeagueVisPickerHTML()+
     '<button class="lgx-cta" onclick="createLeague()">Créer la ligue</button>'+
     '<div class="lgx-or">ou rejoins celle d’un ami</div>'+
     '<input id="lg" placeholder="Code ou lien (ex. LG-A7K9-M2P4)" autocapitalize="characters">'+
@@ -3012,9 +3221,17 @@ function lgMenu(code, skipAnim){
     ) +
   '</div>';
 
+  var adminVisHtml = '';
+  if(isLeagueAdmin(code)){
+    var priv = isLeaguePrivate(code);
+    adminVisHtml = '<button class="lgx-opt" onclick="closeSheet();bellyOpenVisConfirm(\''+c+'\')">' +
+      lockIconHTML() + ' Visibilité : <b>' + (priv ? 'Privée' : 'Publique') + '</b> · Modifier</button>';
+  }
+
   document.getElementById("sheet").innerHTML='<div class="ov" onclick="closeSheet()"><div class="ovb lgx-sheet'+animClass+'" onclick="event.stopPropagation()">'+
-    '<h3 class="lgx-sheet-t">'+esc(leagueLabel(code))+'</h3>'+
+    '<h3 class="lgx-sheet-t">'+esc(leagueLabel(code))+(isLeaguePrivate(code)?' '+lockIconHTML():'')+'</h3>'+
     notifHtml+
+    adminVisHtml+
     '<button class="lgx-opt" onclick="closeSheet();share(\''+c+'\')">'+lgi("share")+' Inviter des amis (Code : '+c+')</button>'+
     '<button class="lgx-opt" onclick="closeSheet();pickLeaguePhoto(\''+c+'\')">'+lgi("camera")+' '+(hasPhoto?'Changer la photo de la ligue':'Ajouter une photo à la ligue')+'</button>'+
     (hasPhoto?'<button class="lgx-opt" onclick="closeSheet();removeLeaguePhoto(\''+c+'\')">'+lgi("trash")+' Retirer la photo (fond jaune)</button>':'')+
@@ -3061,7 +3278,7 @@ function lgxList(){
           '<button class="lgx-ic" title="Options" onclick="event.stopPropagation();S.league=\''+ec+'\';lgMenu(\''+ec+'\')">'+lgi("more")+'</button>'+
         '</div>'+
       '</div>'+
-      '<div class="lgx-card-name">'+esc(leagueLabel(c))+'</div>'+
+      '<div class="lgx-card-name">'+esc(leagueLabel(c))+(isLeaguePrivate(c)?' <span class="lgx-lock-pill">'+lockIconHTML()+' Privée</span>':'')+'</div>'+
       '<div class="lgx-card-foot">'+
         '<div class="lgx-card-sub">'+mem.length+' '+(mem.length>1?'membres':'membre')+' · '+rev.length+' avis</div>'+
       '</div>'+
@@ -3128,9 +3345,10 @@ function lgxMembersView(c){
   return mem.map(function(m){
     var cnt=list.filter(function(x){return x.uid===m.uid}).length;
     var isMe=m.uid===S.uid,f=hasFriend(m.uid);
+    var adm=isLeagueAdmin(c, m.uid);
     var ulink=!isMe?' onclick="openUser(\''+encodeURIComponent(m.uid)+'\',\''+encodeURIComponent(m.pseudo)+'\')"':'';
     return '<div class="lgx-row"><div class="lgx-av" style="background:'+m.col+'"'+ulink+'>'+lgIni(m.pseudo)+'</div>'+
-      '<div class="lgx-meta"'+ulink+'><div class="lgx-nm">'+esc(m.pseudo)+'</div><div class="lgx-sub">'+cnt+' '+(cnt>1?'avis':'avis')+'</div></div>'+
+      '<div class="lgx-meta"'+ulink+'><div class="lgx-nm">'+esc(m.pseudo)+(adm?' <span class="lgx-admin-tag">(admin)</span>':'')+'</div><div class="lgx-sub">'+cnt+' avis</div></div>'+
       (isMe?'<span class="lgx-sub">Moi</span>'
         :'<button class="lgx-btn '+(f?'':'pri')+'" onclick="'+(f?'delFriend(\''+esc(m.uid)+'\')':'addFriend(\''+esc(m.uid)+'\',\''+esc(m.pseudo)+'\')')+'">'+(f?'Suivi':'Suivre')+'</button>')+'</div>';
   }).join("");
@@ -3455,11 +3673,68 @@ function pfPerson(p,sub){
 }
 
 /* ---------- Corps commun (profil perso et profil d'un ami) ---------- */
+function sortedProfileLeagues(list){
+  return (list || []).slice().sort(function(a, b){
+    var ac = a.inCommon ? 1 : 0;
+    var bc = b.inCommon ? 1 : 0;
+    if(ac !== bc) return bc - ac;
+    return (b.memberCount || 0) - (a.memberCount || 0);
+  });
+}
+
+function openProfileLeagueItem(code, isPriv, inCommon){
+  if(inCommon || S.leagues.indexOf(code) > -1){
+    S.viewUser = null;
+    S.viewProf = null;
+    S.viewPt = "prof";
+    S.viewSub = null;
+    openLeagueCard(code);
+    S.tab = "league";
+    render();
+    return;
+  }
+  if(isPriv){
+    bellyAlert("Cette ligue est privée. Demande son code ou un lien d’invitation pour la rejoindre.");
+    return;
+  }
+  bellyConfirm("Rejoindre la ligue publique « " + leagueLabel(code) + " » ?", function(){
+    syncUserInLeagueDoc(code);
+    S.viewUser = null;
+    S.viewProf = null;
+    S.viewPt = "prof";
+    S.viewSub = null;
+    pick(code);
+  }, {confirmText: "Rejoindre"});
+}
+
 function pfSub(c){
-  var title=c.sub==="likes"?"Likes":c.sub==="friends"?"Amis & suivis":"Restos";
-  var cnt=c.sub==="likes"?c.likes.length:c.sub==="friends"?c.friends.length:c.mr.length;
+  var leaguesSorted = c.sub === "leagues" ? sortedProfileLeagues(c.leaguesList) : [];
+  var title = c.sub==="likes"?"Likes":c.sub==="friends"?"Amis & suivis":c.sub==="leagues"?"Ligues":"Restos";
+  var cnt = c.sub==="likes"?c.likes.length:c.sub==="friends"?c.friends.length:c.sub==="leagues"?leaguesSorted.length:c.mr.length;
   var h='<div class="pf"><div class="pf-bar"><button class="pf-ic" onclick="'+c.clearSub+'">'+pfi("back")+'</button><h1>'+title+' <small>'+cnt+'</small></h1></div>';
-  if(c.sub==="friends"){
+  if(c.sub==="leagues"){
+    if(!leaguesSorted.length){
+      h += '<div class="pf-empty"><b>Aucune ligue pour l’instant</b></div>';
+    } else {
+      h += leaguesSorted.map(function(lg){
+        var isPriv = lg.vis === "private";
+        var inCom = !!lg.inCommon;
+        var avStyle = lg.coverPhoto
+          ? 'background-image:url(' + lg.coverPhoto + ')'
+          : 'background:#E5B83F;color:#192A3A';
+        var ini = lg.coverPhoto ? '' : esc((lg.name || lg.code || "?").charAt(0).toUpperCase());
+        var mc = lg.memberCount || 1;
+        return '<div class="pf-lg-row" onclick="openProfileLeagueItem(\''+esc(lg.code)+'\','+(isPriv?'true':'false')+','+(inCom?'true':'false')+')">' +
+          '<div class="pf-lg-av" style="'+avStyle+'">'+ini+'</div>' +
+          '<div class="pf-lg-meta">' +
+            '<div class="pf-lg-nm"><span>'+esc(lg.name || lg.code)+'</span>'+(isPriv?' '+lockIconHTML():'')+(inCom && !c.own ? '<span class="pf-lg-badge">En commun</span>' : '')+'</div>' +
+            '<div class="pf-lg-sub">'+mc+' '+(mc>1?'membres':'membre')+(isPriv?' · Privée':' · Publique')+'</div>' +
+          '</div>' +
+          '<b style="opacity:.55">›</b>' +
+        '</div>';
+      }).join("");
+    }
+  } else if(c.sub==="friends"){
     h+=c.friends.length?c.friends.map(function(f){return pfPerson(f,c.own?(isFollower(f.uid)?"Ami · suivi réciproque":"En attente de suivi en retour"):"")}).join(""):'<div class="pf-empty"><b>Aucun ami pour l’instant</b></div>';
   } else if(c.sub==="likes"){
     h+=pfGrid(c.likes,"Aucun like pour l’instant",false);
@@ -3480,7 +3755,8 @@ function pfTabs(c){
 }
 function pfLinks(c){
   function row(l,n,act){return '<div class="pf-lr" onclick="'+act+'"><span>'+l+'</span><b>'+n+' ›</b></div>'}
-  return '<div class="pf-card pf-links">'+row("Restaurants",c.mr.length,c.setSub("rest"))+row("Likes",c.likes.length,c.setSub("likes"))+row("Amis",c.nfr,c.setSub("friends"))+'</div>';
+  var lgCnt = (c.leaguesList || []).length;
+  return '<div class="pf-card pf-links">'+row("Restaurants",c.mr.length,c.setSub("rest"))+row("Ligues",lgCnt,c.setSub("leagues"))+row("Likes",c.likes.length,c.setSub("likes"))+row("Amis",c.nfr,c.setSub("friends"))+'</div>';
 }
 /* ---------- Mon profil ---------- */
 function me(){
@@ -3488,7 +3764,20 @@ function me(){
   if(S.pt==="set")return pfSettings();
   var mine=allv().filter(function(x){return x.uid===S.uid}).sort(function(a,b){return b.ts-a.ts});
   var mr=groups(mine).sort(function(a,b){return b.s/b.c-a.s/a.c});
+  var myLeaguesList = S.leagues.map(function(code){
+    var m = getLeagueMeta(code);
+    var mems = lgMembers(code);
+    return {
+      code: code,
+      name: leagueLabel(code),
+      vis: m.vis || "public",
+      memberCount: Math.max(mems.length, Array.isArray(m.members) ? m.members.length : 1),
+      coverPhoto: (S.leaguePhotos && S.leaguePhotos[code]) || m.coverPhoto || "",
+      inCommon: true
+    };
+  });
   var c={own:true,mine:mine,mr:mr,likes:S.likes,wish:S.wish,friends:S.friends,top:S.top,
+    leaguesList:myLeaguesList,
     pt:S.pt,sub:S.sub,nfr:S.friends.filter(function(f){return isFollower(f.uid)}).length,
     clearSub:"S.sub=null;render()"};
   c.setPt=function(t){return "S.pt='"+t+"';S.sub=null;render()"};
@@ -3506,13 +3795,29 @@ function userView(u){
   var col=prof.col||(mine.length&&mine[0].col)||hashColor(String(u.uid||name));
   var bio=prof.bio||"",top=prof.top||[null,null,null,null,null];
   var isF=hasFriend(u.uid),isM=isMutualFriend(u.uid),followsMe=isFollower(u.uid);
-  var back='S.viewUser=null;S.viewProf=null;S.viewPt=\'prof\';S.viewSub=null;render()';
+  var back='S.viewUser=null;S.viewProf=null;S.viewPt=\'prof\';S.viewSub=null;S.viewUserLeagues=[];render()';
+  var uLeagues = (S.viewUserLeagues && S.viewUserLeagues.length)
+    ? S.viewUserLeagues
+    : (Array.isArray(prof.leagues) ? prof.leagues.map(function(code){
+        var m = getLeagueMeta(code);
+        var pNames = prof.leagueNames || {};
+        return {
+          code: code,
+          name: pNames[code] || m.name || leagueLabel(code),
+          vis: m.vis || "public",
+          memberCount: Array.isArray(m.members) && m.members.length ? m.members.length : 1,
+          coverPhoto: m.coverPhoto || "",
+          inCommon: S.leagues.indexOf(code) > -1
+        };
+      }) : []);
   var c={own:false,mine:mine,mr:mr,top:top,
+    leaguesList:uLeagues,
     likes:Array.isArray(prof.likes)?prof.likes:[],wish:Array.isArray(prof.wish)?prof.wish:[],friends:Array.isArray(prof.friends)?prof.friends:[],
     pt:S.viewPt||"prof",sub:S.viewSub||null,clearSub:"S.viewSub=null;render()"};
   c.setPt=function(t){return "S.viewPt='"+t+"';S.viewSub=null;render()"};
   c.setSub=function(t){return "S.viewSub='"+t+"';render()"};
   c.nfr=c.friends.length;
+  if(c.sub==="leagues")return pfSub(c);
   if(isM&&c.sub)return pfSub(c);
   var follow=isF
     ?'<button class="pf-follow on" onclick="delFriend(\''+esc(u.uid)+'\')">'+(isM?'Ami ✓ · Ne plus suivre':'Suivi ✓ · Ne plus suivre')+'</button>'
@@ -3521,7 +3826,10 @@ function userView(u){
   var head='<div class="pf-top"><button class="pf-ic" onclick="'+back+'">'+pfi("back")+'</button><h1>'+esc(name)+'</h1><span class="sp"></span></div>';
   if(isM)return '<div class="pf">'+head+pfTabs(c)+'</div>';
   return '<div class="pf">'+head+c.idcard+pfTop(top,false,"Top 5")+
-    '<div class="pf-card pf-links" style="margin-top:18px"><div class="pf-lr" style="cursor:default"><span>Restaurants notés</span><b>'+mr.length+'</b></div></div>'+
+    '<div class="pf-card pf-links" style="margin-top:18px">'+
+      '<div class="pf-lr" style="cursor:default"><span>Restaurants notés</span><b>'+mr.length+'</b></div>'+
+      '<div class="pf-lr" onclick="'+c.setSub("leagues")+'"><span>Ligues</span><b>'+uLeagues.length+' ›</b></div>'+
+    '</div>'+
     '<div class="pf-hint">Suivez-vous mutuellement pour voir son agenda, ses likes et ses restos à tester.</div></div>';
 }
 
