@@ -1754,7 +1754,8 @@ function place(p){
 
 function openNoteWithPlace(){
   if(!S.sel) return;
-  S.form.place = S.sel;
+  var p = S.sel;
+  S.form.place = p;
   S.form.cat = p.cat || getRestoCat(p.n, p.type, p.priceLunch, p.cuisine);
   S.form.cuisine = CUISINE_CAT_MAP[p.cat] ? p.cat : (p.cuisine || "");
   S.noteOpen = true;
@@ -2748,8 +2749,8 @@ function renderTopPickSheet(i){
     '<div class="ov" onclick="closeSheet()"><div class="ovb" onclick="event.stopPropagation()" style="max-height:78vh;overflow:auto">' +
       '<div class="resto" style="margin-bottom:10px">Place n°'+(i+1)+'</div>' +
       '<div class="seg" style="margin-bottom:12px">' +
-        '<button class="chip '+(tab==="visited"?"on":"")+'" onclick="setTopPickTab('+i+','visited')">Mes restos visités</button>' +
-        '<button class="chip '+(tab==="search"?"on":"")+'" onclick="setTopPickTab('+i+','search')">Rechercher un resto</button>' +
+        '<button class="chip '+(tab==="visited"?"on":"")+'" onclick="setTopPickTab('+i+',\'visited\')">Mes restos visités</button>' +
+        '<button class="chip '+(tab==="search"?"on":"")+'" onclick="setTopPickTab('+i+',\'search\')">Rechercher un resto</button>' +
       '</div>' +
       bodyHtml +
       (S.top[i]?'<button class="btn alt" style="margin-top:4px;margin-bottom:8px;color:#d9534f" onclick="setTop('+i+',-1)">Retirer cette place</button>':'') +
@@ -3952,19 +3953,19 @@ function pfSub(c){
       '</select>' +
       '<div class="pf-sort-chips">' +
         Object.keys(STYLE_CAT_MAP).map(function(k){
-          return '<button class="pf-schip'+(S.restStyleFilt===k?' on':'')+'" onclick="togRestStyle(''+k+'')"><span class="dot-badge" style="background:'+STYLE_CAT_MAP[k].color+';margin-right:4px"></span>'+esc(STYLE_CAT_MAP[k].label)+'</button>';
+          return '<button class="pf-schip'+(S.restStyleFilt===k?' on':'')+'" onclick="togRestStyle(\''+k+'\')"><span class="dot-badge" style="background:'+STYLE_CAT_MAP[k].color+';margin-right:4px"></span>'+esc(STYLE_CAT_MAP[k].label)+'</button>';
         }).join("") +
       '</div>' +
       '<div class="pf-sort-chips">' +
         Object.keys(CUISINE_CAT_MAP).map(function(k){
-          return '<button class="pf-schip'+(S.restCuiFilt===k?' on':'')+'" onclick="togRestCui(''+k+'')">'+esc(CUISINE_CAT_MAP[k].label)+'</button>';
+          return '<button class="pf-schip'+(S.restCuiFilt===k?' on':'')+'" onclick="togRestCui(\''+k+'\')">'+esc(CUISINE_CAT_MAP[k].label)+'</button>';
         }).join("") +
       '</div>' +
     '</div>';
     if(!rawRestos.length){
       h += pfGrid([], "Aucun resto noté pour l’instant", false);
     } else if(!filteredRestos.length){
-      h += '<div class="pf-empty" style="margin-top:12px"><b>Aucun restaurant pour ce filtre</b><p>Essaie une autre catégorie ou réinitialise les filtres.</p><button onclick="S.restStyleFilt='';S.restCuiFilt='';render()">Réinitialiser</button></div>';
+      h += '<div class="pf-empty" style="margin-top:12px"><b>Aucun restaurant pour ce filtre</b><p>Essaie une autre catégorie ou réinitialise les filtres.</p><button onclick="S.restStyleFilt=\'\';S.restCuiFilt=\'\';render()">Réinitialiser</button></div>';
     } else {
       h += '<div class="pf-grid" style="margin-top:10px">' + filteredRestos.map(function(p){
         var badgeScore = ((S.restSort||"").indexOf("app_")===0 ? p.appAvg : p.userAvg);
