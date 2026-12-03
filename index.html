@@ -1600,44 +1600,6 @@ var GMAPS_DARK_STYLE = [
   {featureType:"water",elementType:"geometry",stylers:[{color:"#101820"}]}
 ];
 
-function initMap(){
-  loadGoogleMaps(function(){
-    var el = document.getElementById("map");
-    if(S.tab !== "map" || !el) return;
-    var c = S.focus ? {lat:S.focus.lat, lng:S.focus.lng} : S.loc ? {lat:S.loc.lat, lng:S.loc.lng} : S.home ? {lat:S.home.lat, lng:S.home.lng} : {lat:48.8566, lng:2.3522};
-    var z = S.focus ? 16 : S.loc ? 14 : S.home ? 11 : 13;
-    var isDark = ls("lr_theme") === "dark";
-
-    S.map = new google.maps.Map(el, {
-      center: c,
-      zoom: z,
-      disableDefaultUI: true,
-      zoomControl: true,
-      clickableIcons: false,
-      styles: isDark ? GMAPS_DARK_STYLE : []
-    });
-    S.gInfo = new google.maps.InfoWindow();
-    S.gMarkers = [];
-
-    if(S.loc){
-      var meMarker = new google.maps.Marker({
-        position: {lat: S.loc.lat, lng: S.loc.lng},
-        map: S.map,
-        title: "Toi",
-        icon: {
-          path: google.maps.SymbolPath.CIRCLE,
-          scale: 8,
-          fillColor: "#192A3A",
-          fillOpacity: 1,
-          strokeColor: "#E5B83F",
-          strokeWeight: 2.5
-        }
-      });
-      S.gMarkers.push(meMarker);
-    }
-    drawMarkers();
-  });
-}
 
 function expandText(el){
   var container=el.parentNode;
