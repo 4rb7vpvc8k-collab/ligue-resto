@@ -1322,17 +1322,20 @@ function executeCatSearch(loc, catKey) {
   S.mapC = loc;
   S.busy = true;
   render();
-  var kw = (CUISINE_CAT_MAP[catKey] && ("restaurant " + CUISINE_CAT_MAP[catKey].label)) || (STYLE_CAT_MAP[catKey] && STYLE_CAT_MAP[catKey].label) || "restaurant";
+  var kw = (CUISINE_CAT_MAP[catKey] && (CUISINE_CAT_MAP[catKey].kw || CUISINE_CAT_MAP[catKey])) || catKey;
   searchPlaces(kw).then(function(r){
-    S.sr = applyFilt(r);
+    var tagged = Array.isArray(r) ? r.map(function(p){
+      return Object.assign({}, p, { cuisine: p.cuisine || (CUISINE_CAT_MAP[catKey] ? catKey : "") });
+    }) : [];
+    S.sr = applyFilt(tagged);
     S.busy = false;
     upRes();
-    if(S.tab === "map") { drawMarkers(); fitResults(); }
+    if(S.tab === "map") { drawMarkers(); }
   }).catch(function(){
     S.sr = [];
     S.busy = false;
     upRes();
-    if(S.tab === "map") { drawMarkers(); fitResults(); }
+    if(S.tab === "map") { drawMarkers(); }
   });
 }
 
