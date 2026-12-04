@@ -728,28 +728,100 @@ var CUISINE_CAT_MAP={
   seafood:{label:"Fruits de mer", img:"IMG_4350.webp"}
 };
 
-function getRestoCat(name,type,priceLunch,cuisineTag){
-  var n=(name||"").toLowerCase();
-  var c=(cuisineTag||"").toLowerCase();
-  
-  if(c.includes("ital") || n.includes("pizza") || n.includes("trattoria") || n.includes("pizzeria") || n.includes("pasta") || n.includes("osteria")) return "italian";
-  if(c.includes("fran") || n.includes("bistrot français") || n.includes("brasserie")) return "french";
-  if(c.includes("jap") || n.includes("sushi") || n.includes("ramen")) return "japanese";
-  if(c.includes("asiat") || n.includes("chinois") || n.includes("thaï") || n.includes("wok")) return "asian";
-  if(c.includes("orient") || n.includes("couscous") || n.includes("tajine")) return "oriental";
-  if(c.includes("indi") || n.includes("curry")) return "indian";
-  if(c.includes("veg") || n.includes("veggie") || n.includes("vegan") || n.includes("végétarien")) return "veggie";
-  if(c.includes("mexic") || n.includes("tacos") || n.includes("burrito")) return "mexican";
-  if(c.includes("mer") || c.includes("seafood") || n.includes("huître") || n.includes("huitre") || n.includes("poisson") || n.includes("crustacé") || n.includes("homard") || n.includes("marée")) return "seafood";
+function detectCuisineFromPlace(name, types, cuisineTag) {
+  var n = (name || "").toLowerCase();
+  var c = (cuisineTag || "").toLowerCase();
+  var t = Array.isArray(types) ? types.map(function(x){ return String(x).toLowerCase(); }) : [];
 
-  if(priceLunch && priceLunch > 25) return "trad_high";
-  if(type==="fast_food"||/tacos|kebab|burger|fast|pizza|sandwich|snack|boulangerie/.test(n))return "fast";
-  if(/gastrono|michelin|palace|etoile|étoile|prestige/.test(n))return "gastronomy";
-  if(/bistro|comptoir|brasserie/.test(n))return "bistro";
-  if(/gastronomique|chic|chateau|château|grand |maison |table |auberge/.test(n))return "trad_high";
-  return "trad_low"
+  if (c.indexOf("ital") > -1 || t.indexOf("italian_restaurant") > -1 || /pizza|trattoria|pizzeria|pasta|osteria/.test(n)) return "italian";
+  if (c.indexOf("jap") > -1 || t.indexOf("japanese_restaurant") > -1 || /sushi|ramen|izakaya/.test(n)) return "japanese";
+  if (c.indexOf("asiat") > -1 || t.indexOf("chinese_restaurant") > -1 || t.indexOf("thai_restaurant") > -1 || t.indexOf("vietnamese_restaurant") > -1 || t.indexOf("korean_restaurant") > -1 || /chinois|thaï|thai|wok|pho|banh/.test(n)) return "asian";
+  if (c.indexOf("orient") > -1 || t.indexOf("middle_eastern_restaurant") > -1 || t.indexOf("mediterranean_restaurant") > -1 || /couscous|tajine|libanais|oriental|mezze/.test(n)) return "oriental";
+  if (c.indexOf("indi") > -1 || t.indexOf("indian_restaurant") > -1 || /curry|tandoori|naan|indien/.test(n)) return "indian";
+  if (c.indexOf("veg") > -1 || t.indexOf("vegan_restaurant") > -1 || t.indexOf("vegetarian_restaurant") > -1 || /veggie|vegan|végétarien|vegetarien/.test(n)) return "veggie";
+  if (c.indexOf("mexic") > -1 || t.indexOf("mexican_restaurant") > -1 || /burrito|guacamole|mexicain/.test(n)) return "mexican";
+  if (c.indexOf("mer") > -1 || c.indexOf("seafood") > -1 || t.indexOf("seafood_restaurant") > -1 || /huître|huitre|poisson|crustacé|crustace|homard|marée|maree|écailler/.test(n)) return "seafood";
+  if (c.indexOf("fran") > -1 || t.indexOf("french_restaurant") > -1 || /bistrot français|bistrot francais|brasserie|bouillon/.test(n)) return "french";
+  return "";
 }
 
+function getRestoCat(name, type, priceLunch, cuisineTag, types, primaryType) {
+  var n = (name || "").toLowerCase();
+  var t = Array.isArray(types) ? types.map(function(x){ return String(x).toLowerCase(); }) : [];
+  if (primaryType) t.unshift(String(primaryType).toLowerCase());
+  if (type) t.push(String(type).toLowerCase());
+
+  var isFastType = t.some(function(x){
+    return ["fast_food_restaurant", "meal_takeaway", "sandwich_shop", "hamburger_restaurant", "pizza_restaurant", "fast_food"].indexOf(x) > -1;
+  });
+  var isFastBrand = /mcdonald|burger king|kfc|quick|subway|domino|o'tacos|otacos|kebab|five guys|popeyes|tacos|snack|boulangerie/.test(n);
+
+  if (isFastType || isFastBrand || type === "fast_food") return "fast";
+  if (t.indexOf("fine_dining_restaurant") > -1 || /gastrono|michelin|palace|etoile|étoile|prestige/.test(n)) return "gastronomy";
+  if (t.indexOf("bistro") > -1 || /bistro|comptoir|brasserie/.test(n)) return "bistro";
+  if (priceLunch && priceLunch > 25) return "trad_high";
+  if (/gastronomique|chic|chateau|château|grand |maison |table |auberge/.test(n)) return "trad_high";
+  return "trad_low";
+}
+
+function priceLevelNewToCat(name, types, priceLevel, primaryType) {
+  var t = Array.isArray(types) ? types.map(function(x){ return String(x).toLowerCase(); }) : [];
+  if (primaryType) t.unshift(String(primaryType).toLowerCase());
+
+  if (t.some(function(x){ return ["fast_food_restaurant", "meal_takeaway", "sandwich_shop"].indexOf(x) > -1; }) ||
+      /mcdonald|burger king|kfc|quick|subway|domino|o'tacos|otacos|kebab|five guys|popeyes/.test((name || "").toLowerCase())) {
+    return "fast";
+  }
+  if (t.indexOf("fine_dining_restaurant") > -1 || priceLevel === "PRICE_LEVEL_VERY_EXPENSIVE" || priceLevel === 4) return "gastronomy";
+  if (priceLevel === "PRICE_LEVEL_EXPENSIVE" || priceLevel === 3) return "trad_high";
+  if (priceLevel === "PRICE_LEVEL_INEXPENSIVE" || priceLevel === 1) return "fast";
+  return getRestoCat(name, t.indexOf("meal_takeaway") > -1 ? "fast_food" : "restaurant", (priceLevel === "PRICE_LEVEL_MODERATE" || priceLevel === 2) ? 20 : null, "", types, primaryType);
+}
+
+function mapNewPlaceToBelly(r) {
+  var lat = r.location ? (typeof r.location.lat === "function" ? r.location.lat() : r.location.lat) : null;
+  var lng = r.location ? (typeof r.location.lng === "function" ? r.location.lng() : r.location.lng) : null;
+  var n = r.displayName || "Restaurant";
+  var addr = r.formattedAddress || "";
+  var types = r.types || [];
+  var pType = r.primaryType || "";
+  var cat = priceLevelNewToCat(n, types, r.priceLevel, pType);
+  var cuisine = detectCuisineFromPlace(n, types, "");
+  var gPhoto = (r.photos && r.photos.length && r.photos[0].getURI) ? r.photos[0].getURI({ maxWidth: 600 }) : "";
+  return {
+    pid: "gp:" + r.id,
+    gPlaceId: r.id,
+    n: n,
+    a: addr,
+    lat: lat,
+    lng: lng,
+    type: pType || types[0] || "restaurant",
+    cuisine: cuisine,
+    cat: cat,
+    gRating: r.rating || null,
+    gCount: r.userRatingCount || 0,
+    gPhoto: gPhoto
+  };
+}
+
+function applyFilt(arr) {
+  var f = S.filt;
+  var a = (arr || []).filter(function(p) {
+    var c = p.cat || getRestoCat(p.n, p.type, p.priceLunch, p.cuisine);
+    var cui = p.cuisine || detectCuisineFromPlace(p.n, [p.type], p.cuisine);
+    var matchCat = !f.cats.length || f.cats.indexOf(c) > -1;
+    var matchCui = !f.cuisine.length || f.cuisine.some(function(ck) {
+      return (cui && cui.toLowerCase().indexOf(ck) > -1) || c === ck;
+    });
+    return matchCat && matchCui;
+  });
+  sortP(a);
+  a.forEach(function(p) {
+    p.dc = (S.sc && num(p.lat) && num(p.lng)) ? dist(S.sc.lat, S.sc.lng, p.lat, p.lng) : null;
+  });
+  return a;
+}
+  
 function getStyleKey(cat){
   if(STYLE_CAT_MAP[cat]) return cat;
   return "trad_low";
@@ -1453,29 +1525,6 @@ function priceLevelNewToCat(name, types, priceLevel){
   return getRestoCat(name, t, (priceLevel === "PRICE_LEVEL_MODERATE" || priceLevel === 2) ? 20 : null, "");
 }
 
-function mapNewPlaceToBelly(r){
-  var lat = r.location ? (typeof r.location.lat === "function" ? r.location.lat() : r.location.lat) : null;
-  var lng = r.location ? (typeof r.location.lng === "function" ? r.location.lng() : r.location.lng) : null;
-  var n = r.displayName || "Restaurant";
-  var addr = r.formattedAddress || "";
-  var cat = priceLevelNewToCat(n, r.types, r.priceLevel);
-  var gPhoto = (r.photos && r.photos.length && r.photos[0].getURI) ? r.photos[0].getURI({maxWidth: 600}) : "";
-  return {
-    pid: "gp:" + r.id,
-    gPlaceId: r.id,
-    n: n,
-    a: addr,
-    lat: lat,
-    lng: lng,
-    type: (r.types || [])[0] || "restaurant",
-    cuisine: "",
-    cat: cat,
-    gRating: r.rating || null,
-    gCount: r.userRatingCount || 0,
-    gPhoto: gPhoto
-  };
-}
-
 function searchPlaces(q){
   S.mapC = null;
   S.smode = "poi";
@@ -1575,21 +1624,6 @@ function fetchGooglePlaceDetails(p){
       S.gDetailsCache[gpId] = {loading: false, error: true};
     }
   });
-}
-
-function applyFilt(arr){
-  var f=S.filt;
-  var a=(arr||[]).filter(function(p){
-    var c=p.cat||getRestoCat(p.n,p.type,p.priceLunch,p.cuisine);
-    var cui=p.cuisine||"";
-    var matchCat = !f.cats.length || f.cats.indexOf(c)>-1;
-    var matchCui = !f.cuisine.length || f.cuisine.some(function(ck){ return cui.toLowerCase().indexOf(ck)>-1 || c===ck; });
-    if(f.cats.length && f.cuisine.length) return matchCat && matchCui;
-    return matchCat || matchCui;
-  });
-  sortP(a);
-  a.forEach(function(p){p.dc=(S.sc&&num(p.lat)&&num(p.lng))?dist(S.sc.lat,S.sc.lng,p.lat,p.lng):null});
-  return a;
 }
 
 function doSearch(){var i=document.getElementById("sq"),q=i?i.value.trim():S.sq;
