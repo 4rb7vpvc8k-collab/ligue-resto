@@ -799,7 +799,7 @@ var S={
   pf:"all",flags:{},blocked:[],rvl:[],rx:null,guest:false,authReady:false,profLoaded:false,errMsg:"",
   dept:"",home:null,wm:"in",fdb:null,user:null,state:"loading",loc:null,locDenied:false,
   sq:"",sr:null,busy:false,err:false,sel:null,map:null,gMarkers:[],gInfo:null,gDetailsCache:{},focus:null,manual:false,mk:[],
-  viewUser:null,viewProf:null,viewPt:"prof",viewSub:null,noteOpen:false,prevTab:"home",
+  viewUser:null,viewProf:null,viewPt:"prof",viewSub:null,isPrivate:false,navStack:[],noteOpen:false,prevTab:"home",
   lrsort: "recent",
   rsort: "recent",
   restSort: "recent",
@@ -837,17 +837,95 @@ function lg(x){return x.leagues||(x.league?[x.league]:[])}
 function num(v){return typeof v==="number"&&isFinite(v)}
 function dist(a,b,c,d){var R=6371,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)*Math.sin(y/2);return 2*R*Math.asin(Math.sqrt(h))}
 function fmtD(k){return k<1?Math.round(k*1000)+" m":k.toFixed(1)+" km"}
-function go(t){S.tab=t;S.sel=null;S.focus=null;S.sub=null;S.viewUser=null;S.viewProf=null;S.viewPt="prof";S.viewSub=null;if(t==="league"){S.leagueOpen=false}render()}
+function pushNavState(){
+  if(!S.navStack) S.navStack = [];
+  S.navStack.push({
+    tab: S.tab,
+    sel: S.sel ? Object.assign({}, S.sel) : null,
+    pf: S.pf || "all",
+    rsort: S.rsort || "recent",
+    pt: S.pt || "prof",
+    sub: S.sub || null,
+    lgTab: S.lgTab || "leagues",
+    fv: S.fv || "friends",
+    league: S.league || "",
+    leagueOpen: !!S.leagueOpen,
+    lv: S.lv || "feed",
+    viewUser: S.viewUser ? Object.assign({}, S.viewUser) : null,
+    viewProf: S.viewProf,
+    viewPt: S.viewPt || "prof",
+    viewSub: S.viewSub || null,
+    viewUserLeagues: (S.viewUserLeagues || []).slice()
+  });
+  if(S.navStack.length > 30) S.navStack.shift();
+}
+function popNavState(fallbackFn){
+  if(S.navStack && S.navStack.length){
+    var st = S.navStack.pop();
+    S.tab = st.tab || "home";
+    S.sel = st.sel || null;
+    S.pf = st.pf || "all";
+    S.rsort = st.rsort || "recent";
+    S.pt = st.pt || "prof";
+    S.sub = st.sub || null;
+    S.lgTab = st.lgTab || "leagues";
+    S.fv = st.fv || "friends";
+    S.league = st.league || "";
+    S.leagueOpen = !!st.leagueOpen;
+    S.lv = st.lv || "feed";
+    S.viewUser = st.viewUser || null;
+    S.viewProf = st.viewProf || null;
+    S.viewPt = st.viewPt || "prof";
+    S.viewSub = st.viewSub || null;
+    S.viewUserLeagues = st.viewUserLeagues || [];
+    if(S.viewUser && S.viewUser.uid && !S.viewProf && S.fdb){
+      var vUid = S.viewUser.uid;
+      S.fdb.collection("profiles").doc(vUid).get().then(function(d){
+        if(S.viewUser && S.viewUser.uid === vUid){
+          S.viewProf = d.exists ? d.data() : {};
+          fetchUserLeaguesForProfile(vUid, S.viewProf);
+          render();
+        }
+      }).catch(function(){});
+    }
+    render();
+    return;
+  }
+  if(typeof fallbackFn === "function") fallbackFn();
+}
+function goBackFromPlace(){
+  popNavState(function(){
+    S.sel = null;
+    render();
+  });
+}
+function goBackFromUser(){
+  popNavState(function(){
+    S.viewUser = null;
+    S.viewProf = null;
+    S.viewPt = "prof";
+    S.viewSub = null;
+    S.viewUserLeagues = [];
+    render();
+  });
+}
+function toggleProfilePrivacy(){
+  S.isPrivate = !S.isPrivate;
+  save();
+  render();
+}
+function go(t){S.navStack=[];S.tab=t;S.sel=null;S.focus=null;S.sub=null;S.viewUser=null;S.viewProf=null;S.viewPt="prof";S.viewSub=null;if(t==="league"){S.leagueOpen=false}render()}
 S.uid=ls("lr_uid")||("u"+Math.random().toString(36).slice(2,10));ls("lr_uid",S.uid);
 S.pseudo=ls("lr_pseudo")||"";S.league=ls("lr_league")||"";
 try{S.leagues=JSON.parse(ls("lr_leagues")||"[]")}catch(e){}
 try{S.leagueNames=JSON.parse(ls("lr_league_names")||"{}")}catch(e){}
 try{S.leagueNotifs=JSON.parse(ls("lr_league_notifs")||"{}")}catch(e){}
 try{S.leagueMeta=JSON.parse(ls("lr_league_meta")||"{}")}catch(e){}
-S.dept=ls("lr_dept")||"";try{S.blocked=JSON.parse(ls("lr_blocked")||"[]");S.likes=JSON.parse(ls("lr_likes")||"[]");S.wish=JSON.parse(ls("lr_wish")||"[]");S.friends=JSON.parse(ls("lr_friends")||"[]");S.ignoredFollows=JSON.parse(ls("lr_ignored_follows")||"[]");S.top=JSON.parse(ls("lr_top")||"[null,null,null,null,null]")}catch(e){}S.bio=ls("lr_bio")||"";S.col=ls("lr_col")||"";if(!S.col){S.col=newColor();ls("lr_col",S.col)}try{S.home=JSON.parse(ls("lr_home")||"null")}catch(e){}
+S.dept=ls("lr_dept")||"";try{S.blocked=JSON.parse(ls("lr_blocked")||"[]");S.likes=JSON.parse(ls("lr_likes")||"[]");S.wish=JSON.parse(ls("lr_wish")||"[]");S.friends=JSON.parse(ls("lr_friends")||"[]");S.ignoredFollows=JSON.parse(ls("lr_ignored_follows")||"[]");S.top=JSON.parse(ls("lr_top")||"[null,null,null,null,null]")}catch(e){}S.bio=ls("lr_bio")||"";S.col=ls("lr_col")||"";S.isPrivate=ls("lr_private")==="1";if(!S.col){S.col=newColor();ls("lr_col",S.col)}try{S.home=JSON.parse(ls("lr_home")||"null")}catch(e){}
 if(S.league&&S.leagues.indexOf(S.league)<0)S.leagues.push(S.league);
 function save(){ls("lr_pseudo",S.pseudo);ls("lr_league",S.league);ls("lr_leagues",JSON.stringify(S.leagues));ls("lr_league_names",JSON.stringify(S.leagueNames||{}));ls("lr_league_notifs",JSON.stringify(S.leagueNotifs||{}));ls("lr_league_meta",JSON.stringify(S.leagueMeta||{}));ls("lr_dept",S.dept||"");ls("lr_blocked",JSON.stringify(S.blocked));ls("lr_likes",JSON.stringify(S.likes));ls("lr_wish",JSON.stringify(S.wish));ls("lr_friends",JSON.stringify(S.friends));ls("lr_ignored_follows",JSON.stringify(S.ignoredFollows||[]));ls("lr_top",JSON.stringify(S.top));ls("lr_bio",S.bio||"");ls("lr_col",S.col||"");ls("lr_home",JSON.stringify(S.home||null));
-if(S.user&&!S.user.isAnonymous&&S.fdb)S.fdb.collection("profiles").doc(S.user.uid).set({pseudo:S.pseudo,leagues:S.leagues,leagueNames:S.leagueNames||{},leagueNotifs:S.leagueNotifs||{},dept:S.dept||"",home:S.home||null,blocked:S.blocked,likes:S.likes,wish:S.wish,friends:S.friends,ignoredFollows:S.ignoredFollows||[],top:S.top,bio:S.bio||"",col:S.col||""}).catch(function(){})}
+ls("lr_private",S.isPrivate?"1":"0");
+if(S.user&&!S.user.isAnonymous&&S.fdb)S.fdb.collection("profiles").doc(S.user.uid).set({pseudo:S.pseudo,leagues:S.leagues,leagueNames:S.leagueNames||{},leagueNotifs:S.leagueNotifs||{},dept:S.dept||"",home:S.home||null,blocked:S.blocked,likes:S.likes,wish:S.wish,friends:S.friends,ignoredFollows:S.ignoredFollows||[],top:S.top,bio:S.bio||"",col:S.col||"",isPrivate:!!S.isPrivate}).catch(function(){})}
 // --- Notifications intégrées Belly (remplace les alertes natives) ---
 window.bellyAlert = function(msg, opts){
   opts = opts || {};
@@ -1640,6 +1718,7 @@ function tapIndex(i){
     S.form.cuisine = CUISINE_CAT_MAP[p.cat] ? p.cat : (p.cuisine || "");
     render();
   } else {
+    pushNavState();
     S.sel=p;
     render();
   }
@@ -1656,7 +1735,7 @@ function commList(){if(S.sr!==null||S.busy)return "";var G=groups(allv());G.forE
 G.sort(function(a,b){if(S.loc&&a.d!=null&&b.d!=null)return a.d-b.d;return b.s/b.c-a.s/a.c||b.c-a.c});S.gl=G;
 return '<h2>Restos notés par la communauté</h2>'+(G.length?G.map(function(o,i){return '<div class="card strict" onclick="openG('+i+')"><div class="row"><div class="resto">'+esc(o.n)+dot(o)+'</div><div class="stars">'+stars(o.s/o.c)+'</div></div><div class="who">'+(o.a?'📍 '+esc(o.a)+' · ':'')+o.c+' avis · '+(o.s/o.c).toFixed(1)+'/5</div></div>'}).join(""):'<div class="empty">Aucun avis pour l’instant.<br>Cherche un resto et sois le premier ! 🍕</div>')}
 
-function openG(i){var o=S.gl[i];if(!o)return;S.sel={pid:o.pid,n:o.n,a:o.a,lat:o.lat,lng:o.lng,cat:o.cat};render()}
+function openG(i){var o=S.gl[i];if(!o)return;pushNavState();S.sel={pid:o.pid,n:o.n,a:o.a,lat:o.lat,lng:o.lng,cat:o.cat};render()}
 function explore(){if(S.sel)return place(S.sel);
 return status()+sbar()+"<div id='map'></div><div class='sub' style='margin:4px 0 8px'>Pastilles = catégorie · Google Maps</div>"+locCard()+"<div id='res'>"+resHTML()+"</div><div id='cl'>"+commList()+"</div>"}
 
@@ -1738,7 +1817,7 @@ function place(p){
 
   var hero='<div class="pg-hero" style="'+bg+'">'+
     '<div class="pg-top">'+
-      '<button class="pg-ic" onclick="S.sel=null;render()">'+pgi("back")+'</button>'+
+      '<button class="pg-ic" onclick="goBackFromPlace()">'+pgi("back")+'</button>'+
       '<div class="pg-acts">'+
         '<button class="pg-ic heart '+(liked?"on":"")+'" onclick="togL()">'+pgi("heart")+'</button>'+
         '<button class="pg-ic '+(wished?"on":"")+'" onclick="togW()">'+pgi("bookmark")+'</button>'+
@@ -1764,7 +1843,7 @@ function place(p){
 
   var addr='<div class="pg-addr">'+pgi("pin")+
     '<div class="pg-addr-t">'+esc(p.a||"Adresse non renseignée")+(d!=null?'<small>'+fmtD(d)+'</small>':'')+'</div>'+
-    (num(p.lat)&&num(p.lng)?'<button class="pg-mini" title="Sur la carte" onclick="S.focus={lat:S.sel.lat,lng:S.sel.lng};S.tab=\'map\';S.sel=null;render()">'+pgi("map")+'</button>':'')+
+    (num(p.lat)&&num(p.lng)?'<button class="pg-mini" title="Sur la carte" onclick="S.navStack=[];S.focus={lat:S.sel.lat,lng:S.sel.lng};S.tab=\'map\';S.sel=null;render()">'+pgi("map")+'</button>':'')+
     '<a class="pg-mini" title="Itinéraire" href="'+externalGoogleMapsUrl(p)+'" target="_blank" rel="noopener">'+pgi("nav")+'</a>'+
   '</div>';
 
@@ -1933,8 +2012,8 @@ function drawMarkers(){
   });
 }
 
-function openK(i){var o=S.mk[i];if(!o)return;S.sel={pid:o.pid,n:o.n,a:o.a,lat:o.lat,lng:o.lng,cat:o.cat};S.tab="map";render()}
-function openR(encPid){var pid=decodeURIComponent(encPid);var all=(S.sr||[]);var p=all.find(function(x){return x.pid===pid});if(!p)return;S.sel=p;S.tab="map";render()}
+function openK(i){var o=S.mk[i];if(!o)return;pushNavState();S.sel={pid:o.pid,n:o.n,a:o.a,lat:o.lat,lng:o.lng,cat:o.cat};S.tab="map";render()}
+function openR(encPid){var pid=decodeURIComponent(encPid);var all=(S.sr||[]);var p=all.find(function(x){return x.pid===pid});if(!p)return;pushNavState();S.sel=p;S.tab="map";render()}
 
 function add(){var f=S.form;if(!f.place){
 var h='<h2>J’ai mangé où ?</h2>'+locCard();
@@ -2596,11 +2675,11 @@ function fetchUserLeaguesForProfile(uid, profData){
 }
 
 function openUser(encUid,encPseudo){var uid=decodeURIComponent(encUid),pseudo=decodeURIComponent(encPseudo);
-if(!uid||uid===S.uid){go("me");return}S.viewUser={uid:uid,pseudo:pseudo};S.viewProf=null;S.viewPt="prof";S.viewSub=null;S.viewUserLeagues=[];S.tab="me";render();
+if(!uid||uid===S.uid){go("me");return}if(S.viewUser&&S.viewUser.uid===uid&&S.tab==="me"){return}pushNavState();S.sel=null;S.viewUser={uid:uid,pseudo:pseudo};S.viewProf=null;S.viewPt="prof";S.viewSub=null;S.viewUserLeagues=[];S.tab="me";render();
 if(S.fdb)S.fdb.collection("profiles").doc(uid).get().then(function(d){if(S.viewUser&&S.viewUser.uid===uid){S.viewProf=d.exists?d.data():{};fetchUserLeaguesForProfile(uid, S.viewProf);render()}}).catch(function(){})}
 
 function hp(p){return S.hl.push(p)-1}
-function openO(i){var p=S.hl[i];if(!p)return;S.sel=p;S.tab="map";render()}
+function openO(i){var p=S.hl[i];if(!p)return;pushNavState();S.sel=p;S.tab="map";render()}
 function pc(p, meta, bg, big) {
   var userHtml = '';
   if (meta && meta.indexOf('<b>') > -1) {
@@ -2685,6 +2764,7 @@ return status()+'<div class="hm">'+
 function openReviewDetail(idx){
   var x = S.rvl[idx];
   if(!x) return;
+  pushNavState();
   S.sel = {
     pid: x.pid, 
     n: x.resto, 
@@ -3120,7 +3200,7 @@ function wSubmit(){
 function val(i){var e=document.getElementById(i);return e?e.value.trim():""}
 function authErr(e){alert("Erreur d'authentification : "+(e.code||"inconnue"))}
 function resetPw(){var e=val("wem");if(!e){alert("Entre ton e-mail");return}firebase.auth().sendPasswordResetEmail(e).then(function(){alert("E-mail envoyé ✉️")}).catch(authErr)}
-function logout(){if(S.unsubFollows){try{S.unsubFollows()}catch(e){}S.unsubFollows=null}S.user=null;S.pseudo="";S.leagues=[];S.league="";S.leagueNames={};S.leaguePhotos={};S.leagueNotifs={};S.leagueOpen=false;S.priv={};S.dept="";S.home=null;S.blocked=[];S.likes=[];S.wish=[];S.friends=[];S.followers=[];S.ignoredFollows=[];S.top=[null,null,null,null,null];S.bio="";S.col=newColor();S.profLoaded=false;S.guest=false;save();firebase.auth().signOut().then(function(){S.tab="me";render()})}
+function logout(){if(S.unsubFollows){try{S.unsubFollows()}catch(e){}S.unsubFollows=null}S.user=null;S.pseudo="";S.leagues=[];S.league="";S.leagueNames={};S.leaguePhotos={};S.leagueNotifs={};S.leagueOpen=false;S.priv={};S.dept="";S.home=null;S.blocked=[];S.likes=[];S.wish=[];S.friends=[];S.followers=[];S.ignoredFollows=[];S.top=[null,null,null,null,null];S.bio="";S.col=newColor();S.isPrivate=false;S.navStack=[];S.profLoaded=false;S.guest=false;save();firebase.auth().signOut().then(function(){S.tab="me";render()})}
 function delAcc(){if(!confirm("Supprimer ton compte ?"))return;var u=firebase.auth().currentUser;var oldKey=S.pseudo?normalizePseudoKey(S.pseudo):"";var delPseudo=oldKey?S.fdb.collection("pseudos").doc(oldKey).delete().catch(function(){}):Promise.resolve();delPseudo.then(function(){return S.fdb.collection("profiles").doc(u.uid).delete().catch(function(){})}).then(function(){return u.delete()}).then(function(){logout()}).catch(function(){alert("Suppression impossible.")})}
 function setP(){
   var p=document.getElementById("ps").value.trim();
@@ -3225,7 +3305,7 @@ function loadProfile(u){S.fdb.collection("profiles").doc(u.uid).get().then(funct
 if(p.pseudo){S.pseudo=p.pseudo;ls("lr_onb_"+u.uid,"1")}(p.leagues||[]).forEach(function(c){if(S.leagues.indexOf(c)<0)S.leagues.push(c)});
 if(p.leagueNames){S.leagueNames=Object.assign({},S.leagueNames||{},p.leagueNames)}
 if(p.leagueNotifs){S.leagueNotifs=Object.assign({},S.leagueNotifs||{},p.leagueNotifs)}
-if(!S.league&&S.leagues.length)S.league=S.leagues[0];(p.blocked||[]).forEach(function(b){if(!isB(b.u))S.blocked.push(b)});if(p.likes)S.likes=p.likes;if(p.wish)S.wish=p.wish;if(p.friends)S.friends=p.friends;if(p.ignoredFollows)S.ignoredFollows=p.ignoredFollows;if(p.top)S.top=p.top;if(p.bio)S.bio=p.bio;if(p.col)S.col=p.col;if(p.dept)S.dept=p.dept;if(p.home)S.home=p.home;save();subL();subFollows()}).catch(function(){}).then(function(){S.profLoaded=true;S.authReady=true;S.tab=S.pseudo?"home":"me";render()})}
+if(!S.league&&S.leagues.length)S.league=S.leagues[0];(p.blocked||[]).forEach(function(b){if(!isB(b.u))S.blocked.push(b)});if(p.likes)S.likes=p.likes;if(p.wish)S.wish=p.wish;if(p.friends)S.friends=p.friends;if(p.ignoredFollows)S.ignoredFollows=p.ignoredFollows;if(p.top)S.top=p.top;if(p.bio)S.bio=p.bio;if(p.col)S.col=p.col;S.isPrivate=!!p.isPrivate;if(p.dept)S.dept=p.dept;if(p.home)S.home=p.home;save();subL();subFollows()}).catch(function(){}).then(function(){S.profLoaded=true;S.authReady=true;S.tab=S.pseudo?"home":"me";render()})}
 
 render();
 try{if(navigator.permissions)navigator.permissions.query({name:"geolocation"}).then(function(r){if(r.state==="granted")getLoc()}).catch(function(){})}catch(e){}
@@ -4172,7 +4252,9 @@ function userView(u){
   var col=prof.col||(mine.length&&mine[0].col)||hashColor(String(u.uid||name));
   var bio=prof.bio||"",top=prof.top||[null,null,null,null,null];
   var isF=hasFriend(u.uid),isM=isMutualFriend(u.uid),followsMe=isFollower(u.uid);
-  var back='S.viewUser=null;S.viewProf=null;S.viewPt=\'prof\';S.viewSub=null;S.viewUserLeagues=[];render()';
+  var isProfPrivate=!!prof.isPrivate;
+  var canSeeFull=isM || !isProfPrivate;
+  var back='goBackFromUser()';
   var uLeagues = (S.viewUserLeagues && S.viewUserLeagues.length)
     ? S.viewUserLeagues
     : (Array.isArray(prof.leagues) ? prof.leagues.map(function(code){
@@ -4194,27 +4276,29 @@ function userView(u){
   c.setPt=function(t){return "S.viewPt='"+t+"';S.viewSub=null;render()"};
   c.setSub=function(t){return "S.viewSub='"+t+"';render()"};
   c.nfr=c.friends.length;
-  if(c.sub==="leagues")return pfSub(c);
-  if(isM&&c.sub)return pfSub(c);
+  if(canSeeFull && c.sub)return pfSub(c);
+  if(!canSeeFull && c.sub==="leagues")return pfSub(c);
   var follow=isF
     ?'<button class="pf-follow on" onclick="delFriend(\''+esc(u.uid)+'\')">'+(isM?'Ami ✓ · Ne plus suivre':'Suivi ✓ · Ne plus suivre')+'</button>'
     :'<button class="pf-follow" onclick="addFriend(\''+esc(u.uid)+'\',\''+esc(name)+'\')">'+(followsMe?'Suivre en retour':'Suivre')+'</button>';
   c.idcard=pfIdCard(c,name,col,bio,follow);
   var head='<div class="pf-top"><button class="pf-ic" onclick="'+back+'">'+pfi("back")+'</button><h1>'+esc(name)+'</h1><span class="sp"></span></div>';
-  if(isM)return '<div class="pf">'+head+pfTabs(c)+'</div>';
-  return '<div class="pf">'+head+c.idcard+pfTop(top,false,"Top 5")+
-    '<div class="pf-card pf-links" style="margin-top:18px">'+
+  if(canSeeFull)return '<div class="pf">'+head+pfTabs(c)+'</div>';
+  return '<div class="pf">'+head+c.idcard+
+    '<div class="pf-empty" style="margin-top:16px"><b>'+lockIconHTML()+' Ce profil est privé</b><p>Ajoutez-vous mutuellement en amis pour voir son top 5, ses avis, ses likes et ses restaurants à tester.</p></div>'+
+    '<div class="pf-card pf-links" style="margin-top:16px">'+
       '<div class="pf-lr" style="cursor:default"><span>Restaurants notés</span><b>'+mr.length+'</b></div>'+
       '<div class="pf-lr" onclick="'+c.setSub("leagues")+'"><span>Ligues</span><b>'+uLeagues.length+' ›</b></div>'+
-    '</div>'+
-    '<div class="pf-hint">Suivez-vous mutuellement pour voir son agenda, ses likes et ses restos à tester.</div></div>';
+    '</div></div>';
 }
 
 /* ---------- Réglages ---------- */
 function pfSettings(){
   var acc=S.user&&!S.user.isAnonymous,dark=ls("lr_theme")==="dark";
+  var priv=!!S.isPrivate;
   var h='<div class="pf pf-set-page"><div class="pf-bar"><button class="pf-ic" onclick="S.pt=\'prof\';render()">'+pfi("back")+'</button><h1>Réglages</h1></div>';
-  h+='<div class="pf-h2" style="margin-top:6px">Apparence</div><div class="pf-card"><div class="pf-set"><span class="l">Mode sombre</span><button class="pf-toggle '+(dark?"on":"")+'" onclick="toggleTheme()"><i></i></button></div></div>';
+  h+='<div class="pf-h2" style="margin-top:6px">Confidentialité du profil</div><div class="pf-card"><div class="pf-set"><div><div class="l">Profil privé</div><div class="s">'+(priv?'Seuls tes amis (suivi mutuel) peuvent voir ton profil, tes likes et tes restos à tester.':'Ton profil est public : tout le monde peut voir tes avis, tes likes et tes restos à tester.')+'</div></div><button class="pf-toggle '+(priv?"on":"")+'" onclick="toggleProfilePrivacy()"><i></i></button></div></div>';
+  h+='<div class="pf-h2">Apparence</div><div class="pf-card"><div class="pf-set"><span class="l">Mode sombre</span><button class="pf-toggle '+(dark?"on":"")+'" onclick="toggleTheme()"><i></i></button></div></div>';
   h+='<div class="pf-h2">Pseudo</div><div class="pf-card"><div class="pf-set col"><input class="pf-in" id="ps" placeholder="Ton pseudo unique" value="'+esc(S.pseudo)+'"><button class="pf-btn pri" onclick="setP()">Enregistrer</button></div></div>';
   h+='<div class="pf-h2">Ma zone</div><div class="pf-card"><div class="pf-set col"><input class="pf-in" id="dp" placeholder="Département ou ville" value="'+esc(S.dept)+'"><button class="pf-btn pri" onclick="setHome()">Enregistrer</button></div>'+
     '<div class="pf-set"><span class="l">Position</span>'+(S.loc?'<span class="s">Activée ✓</span>':'<button class="pf-btn" onclick="getLoc()">Activer</button>')+'</div></div>';
