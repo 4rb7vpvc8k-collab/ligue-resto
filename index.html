@@ -137,8 +137,12 @@ button.chip.on{border-color:var(--ac);background:var(--ac);color:#192A3A}
 /* Map & Modales */
 #map{height:38vh;min-height:240px;border-radius:6px;border:1px solid var(--bd);z-index:1;overflow:hidden}
 .gm-style .gm-style-iw-c{color:#192A3A !important;font-family:-apple-system,system-ui,"Segoe UI",sans-serif}
-.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:flex-end;transition:opacity .24s ease}.ov.closing{opacity:0}
-.ovb{background:var(--card);width:100%;max-width:520px;margin:0 auto;border-radius:12px 12px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+html.no-scroll,body.no-scroll{overflow:hidden !important;overscroll-behavior:none !important;touch-action:none !important}
+body.no-scroll{position:fixed;left:0;right:0;width:100%}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:9999;display:flex;align-items:flex-end;transition:opacity .24s ease;overscroll-behavior:none;touch-action:none}.ov.closing{opacity:0}
+.ovb{background:var(--card);width:100%;max-width:520px;margin:0 auto;border-radius:12px 12px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:85vh;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.lb-modal,.belly-noti-ov,.lgx-modal-bg,.lightbox{overscroll-behavior:none}
+.lb-sheet-body,.nt-body{overscroll-behavior:contain;touch-action:pan-y}
 @keyframes slideInLeftSheet{from{transform:translateX(-100%);opacity:.85}to{transform:translateX(0);opacity:1}}
 .ovb.from-left{animation:slideInLeftSheet .28s cubic-bezier(.22,1,.36,1) forwards;transition:transform .25s cubic-bezier(.4,0,.2,1),opacity .25s ease}
 .ovb.from-left.exit-right{transform:translateX(100%);opacity:0}
@@ -1270,6 +1274,37 @@ function ridOf(x){return x._p?"l_"+x._lg+"_"+x._id:"p_"+x._id}
 function isB(u){return S.blocked.some(function(b){return b.u===u})}
 function vis(x){return !isB(x.uid)&&(S.flags[ridOf(x)]||0)<3}
 
+var _savedScrollY = 0;
+function syncScrollLock(){
+  var sh = document.getElementById("sheet");
+  var hasSheet = sh && sh.innerHTML.trim() !== "";
+  var hasExtra = !!(document.getElementById("lb-note-modal") || document.getElementById("belly-noti-modal") || document.getElementById("bellyVisConfirmModal") || document.querySelector(".lightbox"));
+  var lock = hasSheet || hasExtra;
+  var isLocked = document.body.classList.contains("no-scroll");
+  if(lock && !isLocked){
+    _savedScrollY = window.scrollY || window.pageYOffset || 0;
+    document.documentElement.classList.add("no-scroll");
+    document.body.classList.add("no-scroll");
+    document.body.style.top = (-_savedScrollY) + "px";
+  } else if(!lock && isLocked){
+    document.documentElement.classList.remove("no-scroll");
+    document.body.classList.remove("no-scroll");
+    document.body.style.top = "";
+    window.scrollTo(0, _savedScrollY);
+  }
+}
+(function(){
+  var obs = new MutationObserver(syncScrollLock);
+  obs.observe(document.body, {childList: true, subtree: true});
+  document.addEventListener("touchmove", function(e){
+    if(!document.body.classList.contains("no-scroll")) return;
+    var scrollable = e.target.closest(".ovb, .lb-sheet-body, .nt-body, .belly-noti-card, .lgx-modal-card");
+    if(!scrollable){
+      e.preventDefault();
+    }
+  }, {passive: false});
+})();
+
 function closeSheet(){
   var sh=document.getElementById("sheet");
   if(!sh)return;
@@ -1278,9 +1313,10 @@ function closeSheet(){
   if(box && !box.classList.contains("exit-right")){
     box.classList.add("exit-right");
     if(ov)ov.classList.add("closing");
-    setTimeout(function(){ sh.innerHTML=""; }, 250);
+    setTimeout(function(){ sh.innerHTML=""; syncScrollLock(); }, 250);
   } else {
     sh.innerHTML="";
+    syncScrollLock();
   }
 }
 
