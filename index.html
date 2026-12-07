@@ -760,22 +760,31 @@ function mapNewPlaceToBelly(r) {
 }
 
 function getPlaceCuisineList(p) {
-  var list = [];
-  if (Array.isArray(p.cuisines)) list = p.cuisines.slice();
-  if (p.cuisine) {
-    String(p.cuisine).split(",").forEach(function(x) {
-      var k = x.trim().toLowerCase();
-      if (k && list.indexOf(k) < 0) list.push(k);
-    });
+  var scores = {};
+  var prio = [];
+  function addVote(k, weight, isPrio) {
+    var key = String(k || "").trim().toLowerCase();
+    if (!key || !CUISINE_CAT_MAP[key]) return;
+    scores[key] = (scores[key] || 0) + (weight || 1);
+    if (isPrio && prio.indexOf(key) < 0) prio.push(key);
   }
+
+  if (Array.isArray(p.cuisines)) {
+    p.cuisines.forEach(function(k) { addVote(k, 2, true); });
+  }
+  if (p.cuisine) {
+    String(p.cuisine).split(",").forEach(function(x) { addVote(x, 2, true); });
+  }
+  if (p.cat && CUISINE_CAT_MAP[p.cat]) {
+    addVote(p.cat, 2, true);
+  }
+
   var detected = detectCuisinesFromPlace(p.n, p.types || [p.type], p.cuisine, p.reviews || []);
   detected.forEach(function(k) {
-    if (list.indexOf(k) < 0) list.push(k);
+    addVote(k, 1, false);
   });
-  if (p.cat && CUISINE_CAT_MAP[p.cat] && list.indexOf(p.cat) < 0) {
-    list.push(p.cat);
-  }
-  return list;
+
+  return selectFinalCuisines(scores, prio);
 }
 
 function applyFilt(arr) {
@@ -975,83 +984,115 @@ var S={
 
 };
 
-// 1. Détection multi-cuisines (un restaurant peut avoir plusieurs styles de cuisine, ex: Italien + Fruits de mer)
+// Sélection finale des styles de cuisine : 1 style principal max + 'seafood' en exception
+function selectFinalCuisines(scores, priorityList) {
+  var order = Object.keys(CUISINE_CAT_MAP);
+  var prio = Array.isArray(priorityList) ? priorityList : [];
+  var bestMain = null;
+  var bestScore = 0;
+
+  order.forEach(function(k) {
+    if (k === "seafood") return;
+    var sc = (scores && scores[k]) || 0;
+    if (sc <= 0) return;
+    if (!bestMain || sc > bestScore) {
+      bestMain = k;
+      bestScore = sc;
+    } else if (sc === bestScore) {
+      var curInPrio = prio.indexOf(bestMain) > -1;
+      var newInPrio = prio.indexOf(k) > -1;
+      if (newInPrio && !curInPrio) {
+        bestMain = k;
+      }
+    }
+  });
+
+  var res = [];
+  if (bestMain) res.push(bestMain);
+  if (scores && (scores.seafood || 0) > 0) res.push("seafood");
+  return res;
+}
+
+function matchCuisinesInText(text) {
+  var haystack = (text || "").toLowerCase();
+  var found = [];
+  function add(k) { if (found.indexOf(k) < 0) found.push(k); }
+
+  if (/pizza|trattoria|pizzeria|pasta|osteria|focaccia|italien|italienne|risotto|tiramisu|burrata|gnocchi|antipasti|linguine|tagliatelle|pâtes/.test(haystack)) {
+    add("italian");
+  }
+  if (/sushi|ramen|izakaya|yakitori|gyoza|bento|donburi|udon|teriyaki|japonais|japonaise|sashimi|maki/.test(haystack)) {
+    add("japanese");
+  }
+  if (/chinois|thaï|thai|wok|pho|banh|viet|coréen|coreen|noodle|dim sum|bao|bo bun|bobun|asiatique|pad thai|bibimbap/.test(haystack)) {
+    add("asian");
+  }
+  if (/couscous|tajine|libanais|oriental|mezze|shawarma|falafel|houmous|syrien|marocain|tunisien/.test(haystack)) {
+    add("oriental");
+  }
+  if (/curry|tandoori|naan|indien|indienne|biryani|masala|pakist/.test(haystack)) {
+    add("indian");
+  }
+  if (/végétarien|vegetarien|végétarienne|vegetarienne|vegan|végan|végétal|vegetal|plant[\s-]*based|carte\s+végé|options?\s+végétarien|plat\s+végétarien/.test(haystack)) {
+    add("veggie");
+  }
+  if (/burrito|guacamole|mexicain|mexicaine|quesadilla|enchilada|nachos|fajita|tacos/.test(haystack)) {
+    add("mexican");
+  }
+  if (/fruits?\s+de\s+mer|huître|huitre|oursin|crustacé|crustace|homard|langoust|crabe|tourteau|bulot|bigorneau|palourde|coquille\s+saint[\s-]*jacques|saint[\s-]*jacques|moule|moules|crevette|gambas|calamar|poulpe|seiche|encornet|écailler|ecailler|plateau\s+de\s+fruits\s+de\s+mer|bar\s+à\s+huîtres|poissonnerie|ceviche|tartare\s+de\s+thon|saumon|bar\s+grillé|dorade/.test(haystack)) {
+    add("seafood");
+  }
+  if (/bistrot|brasserie|bouillon|crêperie|creperie|galette|savoyard|auvergnat|cuisine\s+française|français|francaise/.test(haystack)) {
+    add("french");
+  }
+  return found;
+}
+
+// 1. Détection sur un lieu / avis Google (seuil >= 2 avis distincts pour déclencher un style via les avis Google)
 function detectCuisinesFromPlace(name, types, cuisineTag, reviews) {
   var n = (name || "").toLowerCase();
   var c = (cuisineTag || "").toLowerCase();
   var t = Array.isArray(types) ? types.map(function(x) { return String(x).toLowerCase(); }) : [];
-  var revText = "";
-  if (Array.isArray(reviews)) {
-    revText = reviews.slice(0, 5).map(function(r) {
-      if (!r) return "";
-      if (typeof r === "string") return r;
-      return (r.text && typeof r.text === "object" ? r.text.text : (r.text || (r.originalText && r.originalText.text) || r.originalText || "")) || "";
-    }).join(" ").toLowerCase();
-  }
-  var haystack = n + " " + revText;
-  var found = [];
-  function add(k) { if (found.indexOf(k) < 0) found.push(k); }
 
-  if (c.indexOf("ital") > -1 || t.indexOf("italian_restaurant") > -1 || /pizza|trattoria|pizzeria|pasta|osteria|focaccia|italien|italienne|risotto|tiramisu|burrata|gnocchi|antipasti|linguine|tagliatelle|pâtes/.test(haystack)) {
-    add("italian");
+  var baseFound = [];
+  function addBase(k) { if (baseFound.indexOf(k) < 0) baseFound.push(k); }
+
+  if (c.indexOf("ital") > -1 || t.indexOf("italian_restaurant") > -1) addBase("italian");
+  if (c.indexOf("jap") > -1 || t.indexOf("japanese_restaurant") > -1 || t.indexOf("sushi_restaurant") > -1 || t.indexOf("ramen_restaurant") > -1) addBase("japanese");
+  if (c.indexOf("asiat") > -1 || t.indexOf("chinese_restaurant") > -1 || t.indexOf("thai_restaurant") > -1 || t.indexOf("vietnamese_restaurant") > -1 || t.indexOf("korean_restaurant") > -1 || t.indexOf("asian_restaurant") > -1) addBase("asian");
+  if (c.indexOf("orient") > -1 || t.indexOf("middle_eastern_restaurant") > -1 || t.indexOf("mediterranean_restaurant") > -1 || t.indexOf("lebanese_restaurant") > -1 || t.indexOf("turkish_restaurant") > -1) addBase("oriental");
+  if (c.indexOf("indi") > -1 || t.indexOf("indian_restaurant") > -1) addBase("indian");
+  if (c.indexOf("veggie") > -1 || c.indexOf("veg") > -1 || t.indexOf("vegan_restaurant") > -1 || t.indexOf("vegetarian_restaurant") > -1) addBase("veggie");
+  if (c.indexOf("mexic") > -1 || t.indexOf("mexican_restaurant") > -1) addBase("mexican");
+  if (c.indexOf("mer") > -1 || c.indexOf("seafood") > -1 || t.indexOf("seafood_restaurant") > -1) addBase("seafood");
+  if (c.indexOf("fran") > -1 || t.indexOf("french_restaurant") > -1) addBase("french");
+
+  matchCuisinesInText(n).forEach(addBase);
+
+  var revCounts = {};
+  if (Array.isArray(reviews)) {
+    reviews.slice(0, 10).forEach(function(r) {
+      if (!r) return;
+      var txt = typeof r === "string"
+        ? r
+        : ((r.text && typeof r.text === "object" ? r.text.text : (r.text || (r.originalText && r.originalText.text) || r.originalText || "")) || "");
+      matchCuisinesInText(txt).forEach(function(k) {
+        revCounts[k] = (revCounts[k] || 0) + 1;
+      });
+    });
   }
-  if (c.indexOf("jap") > -1 || t.indexOf("japanese_restaurant") > -1 || t.indexOf("sushi_restaurant") > -1 || t.indexOf("ramen_restaurant") > -1 || /sushi|ramen|izakaya|yakitori|gyoza|bento|donburi|udon|teriyaki|japonais|japonaise|sashimi|maki/.test(haystack)) {
-    add("japanese");
-  }
-  if (
-    c.indexOf("asiat") > -1 ||
-    t.indexOf("chinese_restaurant") > -1 ||
-    t.indexOf("thai_restaurant") > -1 ||
-    t.indexOf("vietnamese_restaurant") > -1 ||
-    t.indexOf("korean_restaurant") > -1 ||
-    t.indexOf("asian_restaurant") > -1 ||
-    /chinois|thaï|thai|wok|pho|banh|viet|coréen|coreen|noodle|dim sum|bao|bo bun|bobun|asiatique|pad thai|bibimbap/.test(haystack)
-  ) {
-    add("asian");
-  }
-  if (
-    c.indexOf("orient") > -1 ||
-    t.indexOf("middle_eastern_restaurant") > -1 ||
-    t.indexOf("mediterranean_restaurant") > -1 ||
-    t.indexOf("lebanese_restaurant") > -1 ||
-    t.indexOf("turkish_restaurant") > -1 ||
-    /couscous|tajine|libanais|oriental|mezze|shawarma|falafel|houmous|syrien|marocain|tunisien/.test(haystack)
-  ) {
-    add("oriental");
-  }
-  if (c.indexOf("indi") > -1 || t.indexOf("indian_restaurant") > -1 || /curry|tandoori|naan|indien|indienne|biryani|masala|pakist/.test(haystack)) {
-    add("indian");
-  }
-  // Végétarien : inclut restaurants végé/vegan et restaurants reconnus pour leur carte végétarienne
-  if (
-    c.indexOf("veggie") > -1 ||
-    c.indexOf("veg") > -1 ||
-    t.indexOf("vegan_restaurant") > -1 ||
-    t.indexOf("vegetarian_restaurant") > -1 ||
-    /végétarien|vegetarien|végétarienne|vegetarienne|vegan|végan|végétal|vegetal|plant[\s-]*based|carte\s+végé|options?\s+végétarien|plat\s+végétarien/.test(haystack)
-  ) {
-    add("veggie");
-  }
-  if (c.indexOf("mexic") > -1 || t.indexOf("mexican_restaurant") > -1 || /burrito|guacamole|mexicain|mexicaine|quesadilla|enchilada|nachos|fajita|tacos/.test(haystack)) {
-    add("mexican");
-  }
-  // Fruits de mer : dès qu'un restaurant propose des fruits de mer / coquillages / crustacés / poissons sur sa carte
-  if (
-    c.indexOf("mer") > -1 ||
-    c.indexOf("seafood") > -1 ||
-    t.indexOf("seafood_restaurant") > -1 ||
-    /fruits?\s+de\s+mer|huître|huitre|oursin|crustacé|crustace|homard|langoust|crabe|tourteau|bulot|bigorneau|palourde|coquille\s+saint[\s-]*jacques|saint[\s-]*jacques|moule|moules|crevette|gambas|calamar|poulpe|seiche|encornet|palourde|écailler|ecailler|plateau\s+de\s+fruits\s+de\s+mer|bar\s+à\s+huîtres|poissonnerie|ceviche|tartare\s+de\s+thon|saumon|bar\s+grillé|dorade/.test(haystack)
-  ) {
-    add("seafood");
-  }
-  if (
-    c.indexOf("fran") > -1 ||
-    t.indexOf("french_restaurant") > -1 ||
-    /bistrot|brasserie|bouillon|crêperie|creperie|galette|savoyard|auvergnat|cuisine\s+française|français|francaise/.test(haystack)
-  ) {
-    add("french");
-  }
-  return found;
+
+  var scores = {};
+  baseFound.forEach(function(k) {
+    scores[k] = (scores[k] || 0) + 2;
+  });
+  Object.keys(revCounts).forEach(function(k) {
+    if (revCounts[k] >= 2) {
+      scores[k] = (scores[k] || 0) + revCounts[k];
+    }
+  });
+
+  return selectFinalCuisines(scores, baseFound);
 }
 
 function detectCuisineFromPlace(name, types, cuisineTag, reviews) {
@@ -1904,7 +1945,56 @@ S.fdb.collection("reports").doc(u+"__"+rid).set({rid:rid,path:x._p?"leagues/"+x.
 function blk(i){var x=S.rvl[i];if(!x)return;if(!confirm("Bloquer "+(x.pseudo||"cet utilisateur")+" ?"))return;S.blocked.push({u:x.uid,n:x.pseudo||"?"});save();render()}
 function unblk(k){S.blocked.splice(k,1);save();render()}
 function keyOf(p){return p.pid||("n:"+p.n.toLowerCase().trim())}
-function gmap(list){var g={};list.forEach(function(x){var k=x.pid||("n:"+x.resto.toLowerCase().trim());var gpId=x.gPlaceId||(x.pid&&x.pid.indexOf("gp:")===0?x.pid.slice(3):null);var o=g[k]=g[k]||{k:k,pid:x.pid,gPlaceId:gpId,n:x.resto,a:"",s:0,c:0,sp:0,cp:0,sd:0,cd:0,t:0,cat:x.cat||getRestoCat(x.resto,x.type,x.priceLunch,x.cuisine),cuisines:[],cuisine:x.cuisine||"",gPhoto:x.gPhoto||"",rv:[]};if(x.gPhoto&&!o.gPhoto)o.gPhoto=x.gPhoto;var revCuis=getPlaceCuisineList({n:x.resto,cat:x.cat,cuisines:x.cuisines,cuisine:x.cuisine,reviews:[x.avis||""]});revCuis.forEach(function(ck){if(o.cuisines.indexOf(ck)<0&&o.cuisines.length<2)o.cuisines.push(ck)});o.cuisine=o.cuisines.join(",");o.s+=x.note;o.c++;if(x.mode==="deliv"){o.sd+=x.note;o.cd++}else{o.sp+=x.note;o.cp++}o.rv.push(x);if(x.addr)o.a=x.addr;if(num(x.lat)&&num(x.lng)){o.lat=x.lat;o.lng=x.lng}if(x.ts>o.t)o.t=x.ts});return g}
+function gmap(list){
+  var g={};
+  list.forEach(function(x){
+    var k=x.pid||("n:"+x.resto.toLowerCase().trim());
+    var gpId=x.gPlaceId||(x.pid&&x.pid.indexOf("gp:")===0?x.pid.slice(3):null);
+    var o=g[k]=g[k]||{
+      k:k,pid:x.pid,gPlaceId:gpId,n:x.resto,a:"",
+      s:0,c:0,sp:0,cp:0,sd:0,cd:0,t:0,
+      cat:x.cat||getRestoCat(x.resto,x.type,x.priceLunch,x.cuisine),
+      cuisines:[],cuisine:"",cuisineScores:{},cuisinePrio:[],
+      gPhoto:x.gPhoto||"",rv:[]
+    };
+    if(x.gPhoto&&!o.gPhoto)o.gPhoto=x.gPhoto;
+
+    var explicit=[];
+    if(Array.isArray(x.cuisines)) x.cuisines.forEach(function(c){ var ck=String(c||"").trim().toLowerCase(); if(ck&&CUISINE_CAT_MAP[ck]&&explicit.indexOf(ck)<0)explicit.push(ck); });
+    if(x.cuisine) String(x.cuisine).split(",").forEach(function(c){ var ck=String(c||"").trim().toLowerCase(); if(ck&&CUISINE_CAT_MAP[ck]&&explicit.indexOf(ck)<0)explicit.push(ck); });
+    if(x.cat&&CUISINE_CAT_MAP[x.cat]&&explicit.indexOf(x.cat)<0) explicit.push(x.cat);
+
+    explicit.forEach(function(ck){
+      o.cuisineScores[ck]=(o.cuisineScores[ck]||0)+2;
+      if(o.cuisinePrio.indexOf(ck)<0) o.cuisinePrio.push(ck);
+    });
+
+    matchCuisinesInText(x.avis||"").forEach(function(ck){
+      if(explicit.indexOf(ck)<0){
+        o.cuisineScores[ck]=(o.cuisineScores[ck]||0)+1;
+      }
+    });
+
+    o.s+=x.note;o.c++;
+    if(x.mode==="deliv"){o.sd+=x.note;o.cd++}else{o.sp+=x.note;o.cp++}
+    o.rv.push(x);
+    if(x.addr)o.a=x.addr;
+    if(num(x.lat)&&num(x.lng)){o.lat=x.lat;o.lng=x.lng}
+    if(x.ts>o.t)o.t=x.ts;
+  });
+
+  Object.keys(g).forEach(function(k){
+    var o=g[k];
+    var nameCuis=detectCuisinesFromPlace(o.n,[],"",[]);
+    nameCuis.forEach(function(ck){
+      o.cuisineScores[ck]=(o.cuisineScores[ck]||0)+1;
+      if(o.cuisinePrio.indexOf(ck)<0) o.cuisinePrio.push(ck);
+    });
+    o.cuisines=selectFinalCuisines(o.cuisineScores,o.cuisinePrio);
+    o.cuisine=o.cuisines.join(",");
+  });
+  return g;
+}
 function groups(list){var g=gmap(list);return Object.keys(g).map(function(k){return g[k]}).sort(function(a,b){return b.t-a.t})}
 
 function sortP(arr){var g=gmap(allv());arr.forEach(function(p){var o=g[keyOf(p)];p.c=o?o.c:0;p.avg=o?o.s/o.c:-1;if(o&&o.cat)p.cat=o.cat;else if(!p.cat)p.cat=getRestoCat(p.n,p.type,p.priceLunch,p.cuisine);p.d=(S.loc&&num(p.lat)&&num(p.lng))?dist(S.loc.lat,S.loc.lng,p.lat,p.lng):(S.sc&&num(p.lat)&&num(p.lng))?dist(S.sc.lat,S.sc.lng,p.lat,p.lng):null});
@@ -2099,14 +2189,17 @@ function fetchGooglePlaceDetails(p){
         url: placeObj.googleMapsURI || ""
       };
       if(detectedFromRevs.length){
-        var curList = getPlaceCuisineList(p);
-        detectedFromRevs.forEach(function(k){ if(curList.indexOf(k) < 0) curList.push(k); });
-        p.cuisines = curList;
-        p.cuisine = curList.join(",");
+        var scores = {};
+        var prio = getPlaceCuisineList(p);
+        prio.forEach(function(k){ scores[k] = (scores[k] || 0) + 2; });
+        detectedFromRevs.forEach(function(k){ scores[k] = (scores[k] || 0) + 1; });
+        var mergedList = selectFinalCuisines(scores, prio);
+        p.cuisines = mergedList;
+        p.cuisine = mergedList.join(",");
         if(Array.isArray(S.sr)){
           S.sr.forEach(function(item){
             if(keyOf(item) === keyOf(p)){
-              item.cuisines = curList;
+              item.cuisines = mergedList;
               item.cuisine = p.cuisine;
             }
           });
@@ -2307,14 +2400,26 @@ function place(p){
 
   var cat=p.cat||(g&&g.cat)||"trad_low";
   var catLbl=(STYLE_CAT_MAP[cat]||CUISINE_CAT_MAP[cat]||{}).label||"";
-  var pCuisines = getPlaceCuisineList(p);
-  if (g && Array.isArray(g.cuisines)) {
-    g.cuisines.forEach(function(ck) { if (pCuisines.indexOf(ck) < 0) pCuisines.push(ck); });
+  var pScores = {};
+  var pPrio = [];
+  if (g && Array.isArray(g.cuisines) && g.cuisines.length) {
+    g.cuisines.forEach(function(ck) {
+      pScores[ck] = (pScores[ck] || 0) + 4;
+      if (pPrio.indexOf(ck) < 0) pPrio.push(ck);
+    });
   }
+  getPlaceCuisineList(p).forEach(function(ck) {
+    pScores[ck] = (pScores[ck] || 0) + 2;
+    if (pPrio.indexOf(ck) < 0) pPrio.push(ck);
+  });
   if (gDet && Array.isArray(gDet.cuisines)) {
-    gDet.cuisines.forEach(function(ck) { if (pCuisines.indexOf(ck) < 0) pCuisines.push(ck); });
+    gDet.cuisines.forEach(function(ck) {
+      pScores[ck] = (pScores[ck] || 0) + 1;
+    });
   }
-  pCuisines = pCuisines.filter(function(ck) { return !!CUISINE_CAT_MAP[ck] && ck !== cat; }).slice(0, 2);
+  var pCuisines = selectFinalCuisines(pScores, pPrio).filter(function(ck) {
+    return !!CUISINE_CAT_MAP[ck] && ck !== cat;
+  });
   var cuisineBadges = pCuisines.map(function(ck) {
     return '<div class="pg-cat" style="margin-left:6px">' + esc(CUISINE_CAT_MAP[ck].label) + '</div>';
   }).join("");
@@ -2606,7 +2711,10 @@ function send(){var f=S.form,p=f.place;if(!p||!f.note){alert("Choisis un resto e
 if(!S.fdb){alert("Pas de connexion.");return}
 var priv=f.vis==="lg",tls=tlsOf();if(priv&&!tls.length){alert("Sélectionne au moins une ligue.");return}
 var cleanSt=(f.st||[]).slice(0, MAX_STICKERS);
-var gpIdSend=p.gPlaceId||(p.pid&&p.pid.indexOf("gp:")===0?p.pid.slice(3):null);var resolvedGPhoto=p.gPhoto||(gpIdSend&&S.gDetailsCache[gpIdSend]&&S.gDetailsCache[gpIdSend].photo)||"";var fCuisList = Array.isArray(f.cuisines) ? f.cuisines.slice(0, 2) : (f.cuisine ? String(f.cuisine).split(",").map(function(s){return s.trim();}).filter(Boolean).slice(0, 2) : getPlaceCuisineList(p).slice(0, 2));
+var gpIdSend=p.gPlaceId||(p.pid&&p.pid.indexOf("gp:")===0?p.pid.slice(3):null);var resolvedGPhoto=p.gPhoto||(gpIdSend&&S.gDetailsCache[gpIdSend]&&S.gDetailsCache[gpIdSend].photo)||"";var rawFCuis = Array.isArray(f.cuisines) ? f.cuisines.slice() : (f.cuisine ? String(f.cuisine).split(",").map(function(s){return s.trim();}).filter(Boolean) : getPlaceCuisineList(p));
+var fCuisScores = {};
+rawFCuis.forEach(function(ck){ fCuisScores[ck] = 1; });
+var fCuisList = selectFinalCuisines(fCuisScores, rawFCuis);
 var r={uid:S.uid,pseudo:S.pseudo,col:S.col||"",pid:p.pid,gPlaceId:gpIdSend||null,resto:p.n,addr:p.a||"",note:f.note,cat:f.cat||p.cat||getRestoCat(p.n,p.type,p.priceLunch,p.cuisine),cuisines:fCuisList,cuisine:fCuisList.join(","),avis:(f.avis||"").trim(),photo:f.photo||"",gPhoto:resolvedGPhoto,st:cleanSt,leagues:priv?tls.slice():S.leagues.slice(),mode:f.mode==="deliv"?"deliv":"place",ts:Date.now()};
 if(num(p.lat)&&num(p.lng)){r.lat=p.lat;r.lng=p.lng}if(priv)r.pub=false;
 
@@ -5042,12 +5150,16 @@ function ntCuisine(k){
   if(idx > -1){
     arr.splice(idx, 1);
   } else {
-    if(arr.length >= 2){
-      alert("Tu peux choisir 2 styles de cuisine maximum.");
-      return;
+    if(k === "seafood"){
+      arr.push("seafood");
+    } else {
+      var hasSeafood = arr.indexOf("seafood") > -1;
+      arr = hasSeafood ? [k, "seafood"] : [k];
     }
-    arr.push(k);
   }
+  var scores = {};
+  arr.forEach(function(ck){ scores[ck] = 1; });
+  arr = selectFinalCuisines(scores, arr);
   S.form.cuisines = arr;
   S.form.cuisine = arr.join(",");
   updateNoteSheetBody();
