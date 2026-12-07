@@ -1271,7 +1271,12 @@ function executeCatSearch(loc) {
               locationBias: { center: { lat: loc.lat, lng: loc.lng }, radius: rad },
               maxResultCount: 20,
               language: "fr"
-            }).then(function(r) { return (r && r.places ? r.places : []).map(mapPlace); }).catch(function() { return []; })
+            }).then(function(r) {
+              return (r && r.places ? r.places : []).map(mapPlace).filter(function(p) {
+                if (!num(p.lat) || !num(p.lng)) return true;
+                return dist(loc.lat, loc.lng, p.lat, p.lng) * 1000 <= Math.max(rad * 1.5, 4500);
+              });
+            }).catch(function() { return []; })
           );
         }
         var results = await Promise.all(tasks);
@@ -1349,12 +1354,16 @@ function handleAddressOrFoodSearch(places, rawQuery) {
 
   function scrollToResults() {
     setTimeout(function() {
+      if (S.tab === "map") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
       var target = document.getElementById("lb-sheet-body") || document.getElementById("mp-res") || document.querySelector(".res-hdr, .card");
       if (target) {
         var top = target.getBoundingClientRect().top + window.pageYOffset - 16;
         window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
       }
-    }, 320);
+    }, 240);
   }
 
   document.addEventListener("focusin", function(e) {
@@ -2099,12 +2108,13 @@ function searchPlaces(q){
     var seen = {};
     list.forEach(function(p){ seen[keyOf(p)] = 1; });
     var qCui = detectCuisineKeywordInQuery(q);
+    var hasTextQ = !!(q && q.trim());
     groups(allv()).forEach(function(o){
       if(seen[o.k]) return;
       var cuiList = getPlaceCuisineList(o);
       var matchCui = qCui && cuiList.indexOf(qCui) > -1;
-      var matchQ = !q || matchCui || strip(o.n).indexOf(strip(q)) > -1 || strip(o.a).indexOf(strip(q)) > -1;
-      var okDist = !num(o.lat) || !num(o.lng) || dist(center.lat, center.lng, o.lat, o.lng)*1000 <= rad * 2;
+      var matchQ = !hasTextQ || matchCui || strip(o.n).indexOf(strip(q)) > -1 || strip(o.a).indexOf(strip(q)) > -1;
+      var okDist = hasTextQ || !num(o.lat) || !num(o.lng) || dist(center.lat, center.lng, o.lat, o.lng)*1000 <= rad * 2;
       if(matchQ && okDist){
         list.push({pid:o.pid, gPlaceId:o.gPlaceId, n:o.n, a:o.a, lat:o.lat, lng:o.lng, cat:o.cat, cuisines:cuiList, cuisine:cuiList.join(","), gPhoto:o.gPhoto||""});
       }
@@ -2282,18 +2292,27 @@ function doSearch(){
     return;
   }
 
+  // Si recherche textuelle directe d'un restaurant, réinitialiser le filtre de cuisine précédent pour ne pas masquer le resto cherché
+  if (q && S.filt && S.filt.cuisine && S.filt.cuisine.length) {
+    S.filt.cuisine = [];
+  }
+
   S.busy = true;
   S.sr = null;
   S.err = false;
   S.manual = false;
-  upRes();
+  if (S.tab === "map") render();
+  else upRes();
+
   searchPlaces(q).then(function(r) {
     S.sr = applyFilt(r);
     S.busy = false;
-    upRes();
     if (S.tab === "map") {
+      upRes();
       drawMarkers();
       fitResults();
+    } else {
+      upRes();
     }
   }).catch(function() {
     S.sr = [];
@@ -2643,37 +2662,69 @@ function expandText(el){
   if(full){container.innerHTML=full;}
 }
   
+function makeBellyPinIcon(avg, isRated, color){
+  if(isRated){
+    var score = (avg || 0).toFixed(1).replace(".", ",");
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="56" height="30" viewBox="0 0 56 30">' +
+      '<rect x="1.5" y="1.5" width="53" height="27" rx="13.5" fill="#192A3A" stroke="#E5B83F" stroke-width="2.5"/>' +
+      '<text x="28" y="19.5" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif" font-size="12.5" font-weight="800" fill="#F4F1E9">★ ' + score + '</text>' +
+    '</svg>';
+    return {
+      url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
+      scaledSize: new google.maps.Size(56, 30),
+      anchor: new google.maps.Point(28, 15)
+    };
+  }
+  return {
+    path: google.maps.SymbolPath.CIRCLE,
+    scale: 8,
+    fillColor: color || "#E5B83F",
+    fillOpacity: 0.92,
+    strokeColor: "#FFFFFF",
+    strokeWeight: 2
+  };
+}
+
 function drawMarkers(){
   if(!S.map || !window.google) return;
+  closeMapInfo();
   if(S.gMarkers){
     S.gMarkers.forEach(function(m){ if(m.getTitle() !== "Toi") m.setMap(null); });
     S.gMarkers = S.gMarkers.filter(function(m){ return m.getTitle() === "Toi"; });
   }
   S.mk = [];
   var g = gmap(allv()), seen = {};
+  var hasSearch = Array.isArray(S.sr) || !!(S.sq && S.sq.trim()) || (S.filt && ((S.filt.cats && S.filt.cats.length) || (S.filt.cuisine && S.filt.cuisine.length)));
+  var srKeys = {};
+  if(Array.isArray(S.sr)){
+    S.sr.forEach(function(p){ srKeys[keyOf(p)] = 1; });
+  }
 
   Object.keys(g).forEach(function(k){
     var o = g[k];
     if(!num(o.lat) || !num(o.lng)) return;
+    if(hasSearch && !srKeys[k]) return;
     seen[k] = 1;
     var i = S.mk.push(o) - 1;
-    var col = getRestoColor(o);
+    var avg = o.s / o.c;
     var mk = new google.maps.Marker({
       position: {lat: o.lat, lng: o.lng},
       map: S.map,
       title: o.n,
-      icon: {
-        path: google.maps.SymbolPath.CIRCLE,
-        scale: 9,
-        fillColor: col,
-        fillOpacity: 0.95,
-        strokeColor: "#FFFFFF",
-        strokeWeight: 2
-      }
+      zIndex: 20,
+      icon: makeBellyPinIcon(avg, true, getRestoColor(o))
     });
     mk.addListener("click", function(){
       if(!S.gInfo) S.gInfo = new google.maps.InfoWindow();
-      S.gInfo.setContent('<div style="padding:2px 4px"><b>'+esc(o.n)+'</b><br><span style="color:#E5B83F">'+stars(o.s/o.c)+'</span> '+(o.s/o.c).toFixed(1)+' ('+o.c+')<br><a href="#" onclick="openK('+i+');return false" style="font-weight:700;color:#192A3A">Voir les avis</a></div>');
+      var catLbl = (STYLE_CAT_MAP[o.cat] || {}).label || "";
+      S.gInfo.setContent(
+        '<div style="padding:3px 4px;min-width:155px">' +
+          '<div style="display:flex;align-items:center;gap:5px"><b>'+esc(o.n)+'</b>'+dot(o)+'</div>' +
+          (catLbl ? '<div style="font-size:11px;opacity:.65;margin-top:1px">'+esc(catLbl)+'</div>' : '') +
+          '<div style="margin:4px 0"><span style="color:#E5B83F">'+stars(avg)+'</span> <b>'+avg.toFixed(1).replace(".",",")+'</b> <span style="opacity:.65">('+o.c+' avis)</span></div>' +
+          '<a href="#" onclick="openK('+i+');return false" style="display:inline-block;margin-top:2px;font-weight:800;color:#192A3A;text-decoration:underline">Voir la fiche & avis →</a>' +
+        '</div>'
+      );
       S.gInfo.open(S.map, mk);
     });
     S.gMarkers.push(mk);
@@ -2687,19 +2738,20 @@ function drawMarkers(){
       position: {lat: p.lat, lng: p.lng},
       map: S.map,
       title: p.n,
-      icon: {
-        path: google.maps.SymbolPath.CIRCLE,
-        scale: 7,
-        fillColor: col,
-        fillOpacity: 0.78,
-        strokeColor: "#FFFFFF",
-        strokeWeight: 1.5
-      }
+      zIndex: 10,
+      icon: makeBellyPinIcon(null, false, col)
     });
     mk.addListener("click", function(){
       if(!S.gInfo) S.gInfo = new google.maps.InfoWindow();
-      var gInfoStr = p.gRating ? '<br>Google : '+String(p.gRating).replace(".",",")+'★ ('+p.gCount+')' : '';
-      S.gInfo.setContent('<div style="padding:2px 4px"><b>'+esc(p.n)+'</b><br>'+esc(p.a||"")+gInfoStr+'<br><a href="#" onclick="openR(\''+encodeURIComponent(p.pid)+'\');return false" style="font-weight:700;color:#192A3A">Voir la fiche</a></div>');
+      var gInfoStr = p.gRating ? '<div style="margin:3px 0;font-size:12px">Google : <b>'+String(p.gRating).replace(".",",")+'★</b> ('+p.gCount+')</div>' : '';
+      S.gInfo.setContent(
+        '<div style="padding:3px 4px;min-width:155px">' +
+          '<div style="display:flex;align-items:center;gap:5px"><b>'+esc(p.n)+'</b>'+dot(p)+'</div>' +
+          (p.a ? '<div style="font-size:11.5px;opacity:.7;margin-top:2px">'+esc(p.a)+'</div>' : '') +
+          gInfoStr +
+          '<a href="#" onclick="openR(\''+encodeURIComponent(p.pid)+'\');return false" style="display:inline-block;margin-top:4px;font-weight:800;color:#192A3A;text-decoration:underline">Voir la fiche →</a>' +
+        '</div>'
+      );
       S.gInfo.open(S.map, mk);
     });
     S.gMarkers.push(mk);
@@ -5127,11 +5179,11 @@ function mapPopularWeekHTML(){
 
 function explore(){
   if(S.sel)return place(S.sel);
-  var hasQ=!!(S.sq||S.sr!==null);
+  var hasQ=!!(S.sq||S.sr!==null||filtOn());
   var bar='<div class="mp-bar"><div class="mp-search">'+mpi("search")+'<input id="sq" placeholder="Restaurant, adresse, ville…" value="'+esc(S.sq)+'" oninput="S.sq=this.value" onkeydown="if(event.key===\'Enter\')doSearch()">'+
     (hasQ?'<button class="mp-x" onclick="mpClear()">'+mpi("x")+'</button>':'')+'</div>'+
     '<button class="mp-ic" onclick="openFilters()">'+mpi("filter")+(filtOn()?'<i class="mp-dot"></i>':'')+'</button></div>';
-  var legend='<div class="mp-legend">'+Object.keys(STYLE_CAT_MAP).map(function(k){return '<span><i class="dot-badge" style="background:'+STYLE_CAT_MAP[k].color+'"></i>'+esc(STYLE_CAT_MAP[k].label)+'</span>'}).join("")+'</div>';
+  var legend='<div class="mp-legend"><span><i style="display:inline-block;width:16px;height:11px;border-radius:99px;background:#192A3A;border:1.5px solid #E5B83F"></i>Noté sur Belly</span>'+Object.keys(STYLE_CAT_MAP).map(function(k){return '<span><i class="dot-badge" style="background:'+STYLE_CAT_MAP[k].color+'"></i>'+esc(STYLE_CAT_MAP[k].label)+'</span>'}).join("")+'</div>';
   var banner=S.loc?'':(S.locDenied?'<div class="mp-banner"><span>Position refusée. Active-la dans les réglages de ton téléphone.</span></div>':
     '<div class="mp-banner">'+mpi("pin")+'<span>Active ta position pour voir les restos proches.</span><button onclick="getLoc()">Activer</button></div>');
   return status()+'<div class="mp">'+bar+mpChips()+
@@ -5156,6 +5208,10 @@ function openFilters(){
     '<button class="mp-cta" onclick="applyFilters()">Appliquer</button><button class="back" style="display:block;margin:10px auto 0" onclick="resetFilters()">Réinitialiser</button></div></div>';
 }
 
+function closeMapInfo(){
+  if(S.gInfo){ try{ S.gInfo.close(); }catch(e){} }
+}
+
 function initMap(){
   loadGoogleMaps(function(){
     var el=document.getElementById("map");
@@ -5165,6 +5221,7 @@ function initMap(){
     var isDark=ls("lr_theme")==="dark";
     S.map=new google.maps.Map(el,{center:c,zoom:z,disableDefaultUI:true,zoomControl:false,mapTypeControl:false,fullscreenControl:false,streetViewControl:false,gestureHandling:"greedy",clickableIcons:false,styles:isDark?GMAPS_DARK_STYLE:[]});
     S.gInfo=new google.maps.InfoWindow();
+    S.map.addListener("click", function(){ closeMapInfo(); });
     S.gMarkers=[];
     if(S.loc){
       S.gMarkers.push(new google.maps.Marker({position:{lat:S.loc.lat,lng:S.loc.lng},map:S.map,title:"Toi",
