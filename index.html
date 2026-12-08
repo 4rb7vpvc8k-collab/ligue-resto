@@ -1111,10 +1111,64 @@ function detectCuisineFromPlace(name, types, cuisineTag, reviews) {
 }
 
 // 2. Détecter si un lieu Google ou une requête est une simple adresse / rue / quartier et pas un resto
+var ALLOWED_EAT_PRIMARY_TYPES = [
+  "restaurant", "meal_takeaway", "meal_delivery", "catering_service", "deli",
+  "fast_food_restaurant", "pizza_restaurant", "hamburger_restaurant", "sandwich_shop",
+  "sushi_restaurant", "ramen_restaurant", "italian_restaurant", "french_restaurant",
+  "asian_restaurant", "chinese_restaurant", "japanese_restaurant", "thai_restaurant",
+  "vietnamese_restaurant", "korean_restaurant", "indian_restaurant", "mexican_restaurant",
+  "seafood_restaurant", "vegan_restaurant", "vegetarian_restaurant", "middle_eastern_restaurant",
+  "lebanese_restaurant", "mediterranean_restaurant", "turkish_restaurant", "bistro",
+  "fine_dining_restaurant", "steak_house", "barbecue_restaurant", "brunch_restaurant",
+  "breakfast_restaurant", "diner", "buffet_restaurant", "food_court", "kebab_shop",
+  "greek_restaurant", "spanish_restaurant", "american_restaurant", "brazilian_restaurant",
+  "african_restaurant", "afghani_restaurant", "indonesian_restaurant", "malaysian_restaurant",
+  "pakistani_restaurant", "persian_restaurant", "peruvian_restaurant", "tapas_restaurant",
+  "fondue_restaurant", "creperie", "rotisserie", "noodle_shop", "dumpling_restaurant"
+];
+
+var EXCLUDED_BAR_STORE_TYPES = [
+  "bar", "pub", "night_club", "wine_bar", "cocktail_bar", "beer_garden", "brewery",
+  "sports_bar", "hookah_bar", "karaoke", "casino",
+  "liquor_store", "supermarket", "grocery_store", "convenience_store", "store",
+  "shopping_mall", "department_store", "clothing_store", "shoe_store", "jewelry_store",
+  "home_goods_store", "furniture_store", "hardware_store", "electronics_store",
+  "book_store", "florist", "gift_shop", "butcher_shop", "fish_market", "market",
+  "tobacco_shop", "gas_station", "pharmacy", "drugstore", "beauty_salon", "hair_care",
+  "hotel", "lodging", "motel", "hostel", "bed_and_breakfast", "guest_house",
+  "cafe", "coffee_shop", "tea_house", "bakery", "pastry_shop", "ice_cream_shop", "dessert_shop"
+];
+
+function isExcludedBarOrStore(place) {
+  if (!place) return true;
+  var pType = place.primaryType ? String(place.primaryType).toLowerCase() : "";
+  var t = Array.isArray(place.types) ? place.types.map(function(x) { return String(x).toLowerCase(); }) : [];
+  if (pType && t.indexOf(pType) < 0) t.unshift(pType);
+
+  // Si Google indique un primaryType explicite, on n'accepte que les lieux dont la fonction principale est restaurant / traiteur / vente à emporter / livraison de repas
+  if (pType) {
+    if (ALLOWED_EAT_PRIMARY_TYPES.indexOf(pType) > -1) return false;
+    return true;
+  }
+
+  // Sans primaryType explicite : rejeter si étiqueté bar, magasin, supermarché, café, boulangerie, hôtel...
+  var hasExcludedType = t.some(function(x) { return EXCLUDED_BAR_STORE_TYPES.indexOf(x) > -1; });
+  var hasAllowedType = t.some(function(x) { return ALLOWED_EAT_PRIMARY_TYPES.indexOf(x) > -1; });
+  if (hasExcludedType && !hasAllowedType) return true;
+
+  // Vérification complémentaire sur le nom si aucun type Google fiable n'est présent
+  var nameStr = (place.n || place.name || (place.displayName && place.displayName.text) || "").toLowerCase();
+  var looksLikeBarOrStore = /\b(bar|pub|cocktail|wine bar|cave à vin|cave a vin|brasserie artisanale|supermarché|supermarche|carrefour|monoprix|franprix|auchan|leclerc|lidl|aldi|intermarché|intermarche|épicerie|epicerie|supérette|superette|magasin|boutique|tabac|pharmacie|hôtel|hotel)\b/.test(nameStr);
+  var looksLikeFood = /\b(restaurant|resto|bistrot|bistro|traiteur|pizzeria|trattoria|sushi|ramen|kebab|burger|tacos|crêperie|creperie|cantine|rotisserie|rôtisserie)\b/.test(nameStr);
+  if (looksLikeBarOrStore && !looksLikeFood) return true;
+
+  return false;
+}
+
 function isStreetOrAddressQuery(q) {
   var s = (q || "").trim();
   if (!s) return false;
-  var hasFoodWord = /\b(restaurant|resto|brasserie|bistrot|bistro|café|cafe|bar|pizza|pizzeria|burger|sushi|kebab|boulangerie|trattoria|ramen|tacos|crêperie|creperie|chez|maison|atelier|comptoir|table)\b/i.test(s);
+  var hasFoodWord = /\b(restaurant|resto|traiteur|brasserie|bistrot|bistro|pizza|pizzeria|burger|sushi|kebab|trattoria|ramen|tacos|crêperie|creperie|chez|maison|atelier|comptoir|table)\b/i.test(s);
   if (hasFoodWord) return false;
   if (/^\d{1,5}[\s,]+(bis|ter)?[\s,]*(rue|avenue|av\.?|boulevard|bd\.?|blvd\.?|place|pl\.?|impasse|allée|allee|chemin|cours|quai|passage|villa|square|voie|sentier|faubourg|fg\.?)\b/i.test(s)) return true;
   if (/^(rue|avenue|av\.?|boulevard|bd\.?|blvd\.?|place|pl\.?|impasse|allée|allee|chemin|cours|quai|passage|villa|square|voie|sentier|faubourg|fg\.?)\s+[a-zà-ÿ0-9'’\-\s,]+$/i.test(s)) return true;
@@ -1128,17 +1182,7 @@ function isNonFoodAddressPlace(place) {
   var t = Array.isArray(place.types) ? place.types.map(function(x) { return String(x).toLowerCase(); }) : [];
   if (place.primaryType) t.unshift(String(place.primaryType).toLowerCase());
 
-  var foodTypes = [
-    "restaurant", "food", "cafe", "bakery", "bar", "meal_takeaway", "meal_delivery",
-    "fast_food_restaurant", "pizza_restaurant", "hamburger_restaurant", "sandwich_shop",
-    "sushi_restaurant", "ramen_restaurant", "italian_restaurant", "french_restaurant",
-    "asian_restaurant", "chinese_restaurant", "japanese_restaurant", "thai_restaurant",
-    "vietnamese_restaurant", "korean_restaurant", "indian_restaurant", "mexican_restaurant",
-    "seafood_restaurant", "vegan_restaurant", "vegetarian_restaurant", "middle_eastern_restaurant",
-    "lebanese_restaurant", "mediterranean_restaurant", "turkish_restaurant", "bistro",
-    "fine_dining_restaurant", "ice_cream_shop", "coffee_shop", "brunch_restaurant"
-  ];
-  var hasFoodType = t.some(function(x) { return foodTypes.indexOf(x) > -1; });
+  var hasFoodType = t.some(function(x) { return ALLOWED_EAT_PRIMARY_TYPES.indexOf(x) > -1 || x === "food"; });
   if (hasFoodType) return false;
 
   var addressTypes = [
@@ -1187,6 +1231,72 @@ function detectCuisineKeywordInQuery(q) {
     if (map[k].indexOf(s) > -1) return k;
   }
   return "";
+}
+
+async function fetchRestaurantsAndCaterersAround(PlaceClass, fields, centerLoc, rad, labelText) {
+  var tasks = [];
+  if (typeof PlaceClass.searchNearby === "function") {
+    tasks.push(
+      PlaceClass.searchNearby({
+        fields: fields,
+        locationRestriction: { center: { lat: centerLoc.lat, lng: centerLoc.lng }, radius: rad },
+        includedPrimaryTypes: ["restaurant", "meal_takeaway", "meal_delivery", "catering_service", "deli"],
+        rankPreference: "DISTANCE",
+        maxResultCount: 20,
+        language: "fr"
+      }).then(function(r) {
+        return (r && r.places ? r.places : []).map(mapNewPlaceToBelly).filter(function(p) {
+          return !isNonFoodAddressPlace(p) && !isExcludedBarOrStore(p);
+        });
+      }).catch(function() { return []; })
+    );
+  }
+  if (typeof PlaceClass.searchByText === "function") {
+    var locLabel = labelText || "";
+    tasks.push(
+      PlaceClass.searchByText({
+        textQuery: locLabel ? ("restaurant près de " + locLabel) : "restaurant",
+        fields: fields,
+        locationBias: { center: { lat: centerLoc.lat, lng: centerLoc.lng }, radius: rad },
+        maxResultCount: 20,
+        language: "fr"
+      }).then(function(r) {
+        return (r && r.places ? r.places : []).map(mapNewPlaceToBelly).filter(function(p) {
+          if (isNonFoodAddressPlace(p) || isExcludedBarOrStore(p)) return false;
+          if (!num(p.lat) || !num(p.lng)) return true;
+          return dist(centerLoc.lat, centerLoc.lng, p.lat, p.lng) * 1000 <= rad;
+        });
+      }).catch(function() { return []; })
+    );
+    tasks.push(
+      PlaceClass.searchByText({
+        textQuery: locLabel ? ("traiteur près de " + locLabel) : "traiteur",
+        fields: fields,
+        locationBias: { center: { lat: centerLoc.lat, lng: centerLoc.lng }, radius: rad },
+        maxResultCount: 15,
+        language: "fr"
+      }).then(function(r) {
+        return (r && r.places ? r.places : []).map(mapNewPlaceToBelly).filter(function(p) {
+          if (isNonFoodAddressPlace(p) || isExcludedBarOrStore(p)) return false;
+          if (!num(p.lat) || !num(p.lng)) return true;
+          return dist(centerLoc.lat, centerLoc.lng, p.lat, p.lng) * 1000 <= rad;
+        });
+      }).catch(function() { return []; })
+    );
+  }
+  var lists = await Promise.all(tasks);
+  var seen = {};
+  var merged = [];
+  lists.forEach(function(list) {
+    list.forEach(function(item) {
+      var k = keyOf(item);
+      if (!seen[k]) {
+        seen[k] = 1;
+        merged.push(item);
+      }
+    });
+  });
+  return merged;
 }
 
 function executeCatSearch(loc) {
@@ -1307,16 +1417,9 @@ function executeCatSearch(loc) {
           language: "fr"
         });
         pushUnique((respF && respF.places ? respF.places : []).map(mapPlace));
-      } else if (PlaceClass && typeof PlaceClass.searchNearby === "function" && !activeCui && !activeCat) {
-        var respAll = await PlaceClass.searchNearby({
-          fields: fields,
-          locationRestriction: { center: { lat: loc.lat, lng: loc.lng }, radius: rad },
-          includedTypes: ["restaurant", "fast_food_restaurant", "cafe", "bakery"],
-          rankPreference: "DISTANCE",
-          maxResultCount: 20,
-          language: "fr"
-        });
-        pushUnique((respAll && respAll.places ? respAll.places : []).map(mapPlace));
+      } else if (PlaceClass && !activeCui && !activeCat) {
+        var nearEat = await fetchRestaurantsAndCaterersAround(PlaceClass, fields, loc, rad, S.slabel || "");
+        pushUnique(nearEat);
       } else if (typeof searchPlaces === "function") {
         var kwParts = ["restaurant"];
         if (activeCui && cuisineMap[activeCui] && cuisineMap[activeCui].label) kwParts.push(cuisineMap[activeCui].label);
@@ -2127,6 +2230,7 @@ function searchPlaces(q){
     var hasTextQ = !!(q && q.trim());
     groups(allv()).forEach(function(o){
       if(seen[o.k]) return;
+      if(S.smode === "address" && isExcludedBarOrStore(o)) return;
       var cuiList = getPlaceCuisineList(o);
       var matchCui = qCui && cuiList.indexOf(qCui) > -1;
       var matchQ = !hasTextQ || matchCui || strip(o.n).indexOf(strip(q)) > -1 || strip(o.a).indexOf(strip(q)) > -1;
@@ -2149,17 +2253,10 @@ function searchPlaces(q){
         var fields = ["id", "displayName", "location", "formattedAddress", "rating", "userRatingCount", "priceLevel", "types", "primaryType", "photos", "reviews"];
 
         if(!q || q.length === 0){
-          var resp = await PlaceClass.searchNearby({
-            fields: fields,
-            locationRestriction: { center: { lat: center.lat, lng: center.lng }, radius: rad },
-            includedPrimaryTypes: ["restaurant", "cafe", "bakery", "meal_takeaway", "bar"],
-            maxResultCount: 20,
-            language: "fr"
-          });
-          var mapped = (resp && resp.places ? resp.places : []).map(mapNewPlaceToBelly);
+          var mapped = await fetchRestaurantsAndCaterersAround(PlaceClass, fields, center, rad, "");
           resolve(mergeCommunity(mapped));
         } else {
-          // Si la recherche est une adresse (ex: "22 boulevard de belleville"), géocoder ou localiser via Places et chercher les restos autour
+          // Si la recherche est une adresse (ex: "22 boulevard de belleville"), géocoder ou localiser via Places et chercher uniquement restaurants & traiteurs autour
           if (isStreetOrAddressQuery(q)) {
             var geoLoc = await new Promise(function(resGeo) {
               geocode(q, function(pt) { resGeo(pt); });
@@ -2168,7 +2265,7 @@ function searchPlaces(q){
               try {
                 var respGeoTxt = await PlaceClass.searchByText({
                   textQuery: q + ", France",
-                  fields: ["id", "displayName", "location", "formattedAddress", "types"],
+                  fields: ["id", "displayName", "location", "formattedAddress", "types", "primaryType"],
                   maxResultCount: 1,
                   language: "fr"
                 });
@@ -2188,50 +2285,7 @@ function searchPlaces(q){
               S.sc = { lat: geoLoc.lat, lng: geoLoc.lng };
               S.mapC = { lat: geoLoc.lat, lng: geoLoc.lng };
               if (S.filt.sort === "auto") S.filt.sort = "near";
-              var addrTasks = [];
-              if (typeof PlaceClass.searchNearby === "function") {
-                addrTasks.push(
-                  PlaceClass.searchNearby({
-                    fields: fields,
-                    locationRestriction: { center: { lat: geoLoc.lat, lng: geoLoc.lng }, radius: rad },
-                    includedTypes: ["restaurant", "fast_food_restaurant", "cafe", "bakery"],
-                    rankPreference: "DISTANCE",
-                    maxResultCount: 20,
-                    language: "fr"
-                  }).then(function(r) {
-                    return (r && r.places ? r.places : []).map(mapNewPlaceToBelly);
-                  }).catch(function() { return []; })
-                );
-              }
-              if (typeof PlaceClass.searchByText === "function") {
-                addrTasks.push(
-                  PlaceClass.searchByText({
-                    textQuery: "restaurant près de " + q,
-                    fields: fields,
-                    locationBias: { center: { lat: geoLoc.lat, lng: geoLoc.lng }, radius: rad },
-                    maxResultCount: 20,
-                    language: "fr"
-                  }).then(function(r) {
-                    return (r && r.places ? r.places : []).map(mapNewPlaceToBelly).filter(function(p) {
-                      if (isNonFoodAddressPlace(p)) return false;
-                      if (!num(p.lat) || !num(p.lng)) return true;
-                      return dist(geoLoc.lat, geoLoc.lng, p.lat, p.lng) * 1000 <= rad;
-                    });
-                  }).catch(function() { return []; })
-                );
-              }
-              var addrRes = await Promise.all(addrTasks);
-              var seenAddr = {};
-              var mergedAddr = [];
-              addrRes.forEach(function(list) {
-                list.forEach(function(item) {
-                  var k = keyOf(item);
-                  if (!seenAddr[k]) {
-                    seenAddr[k] = 1;
-                    mergedAddr.push(item);
-                  }
-                });
-              });
+              var mergedAddr = await fetchRestaurantsAndCaterersAround(PlaceClass, fields, geoLoc, rad, geoLoc.label || q);
               resolve(mergeCommunity(mergedAddr));
               return;
             }
@@ -2247,7 +2301,7 @@ function searchPlaces(q){
           var rawPlaces = respT && respT.places ? respT.places : [];
           var mappedT = rawPlaces.map(mapNewPlaceToBelly);
 
-          // Si Google renvoie uniquement une adresse/rue, rechercher les restos autour de ce point
+          // Si Google renvoie uniquement une adresse/rue, rechercher uniquement les restaurants et traiteurs autour de ce point
           if (mappedT.length && mappedT.every(isNonFoodAddressPlace) && num(mappedT[0].lat) && num(mappedT[0].lng)) {
             var aLoc = { lat: mappedT[0].lat, lng: mappedT[0].lng };
             S.smode = "address";
@@ -2255,37 +2309,7 @@ function searchPlaces(q){
             S.sc = aLoc;
             S.mapC = aLoc;
             if (S.filt.sort === "auto") S.filt.sort = "near";
-            var fbTasks = [
-              PlaceClass.searchNearby({
-                fields: fields,
-                locationRestriction: { center: aLoc, radius: rad },
-                includedTypes: ["restaurant", "fast_food_restaurant", "cafe", "bakery"],
-                rankPreference: "DISTANCE",
-                maxResultCount: 20,
-                language: "fr"
-              }).then(function(r) { return (r && r.places ? r.places : []).map(mapNewPlaceToBelly); }).catch(function() { return []; }),
-              PlaceClass.searchByText({
-                textQuery: "restaurant près de " + (mappedT[0].a || q),
-                fields: fields,
-                locationBias: { center: aLoc, radius: rad },
-                maxResultCount: 20,
-                language: "fr"
-              }).then(function(r) {
-                return (r && r.places ? r.places : []).map(mapNewPlaceToBelly).filter(function(p) {
-                  if (isNonFoodAddressPlace(p)) return false;
-                  if (!num(p.lat) || !num(p.lng)) return true;
-                  return dist(aLoc.lat, aLoc.lng, p.lat, p.lng) * 1000 <= rad;
-                });
-              }).catch(function() { return []; })
-            ];
-            var fbLists = await Promise.all(fbTasks);
-            var seenFb = {}, mappedNearAddr = [];
-            fbLists.forEach(function(list) {
-              list.forEach(function(item) {
-                var k = keyOf(item);
-                if (!seenFb[k]) { seenFb[k] = 1; mappedNearAddr.push(item); }
-              });
-            });
+            var mappedNearAddr = await fetchRestaurantsAndCaterersAround(PlaceClass, fields, aLoc, rad, mappedT[0].a || q);
             resolve(mergeCommunity(mappedNearAddr));
             return;
           }
