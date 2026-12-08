@@ -434,9 +434,9 @@ body.dark-mode .pf-set input.pf-in{border:0;background:rgba(127,127,127,.2);colo
 
 .mp{padding:6px 0 24px}
 .mp-svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
-.mp-bar{display:flex;gap:10px;align-items:center;margin:6px 0 12px}
-.mp-search{flex:1;display:flex;align-items:center;gap:10px;background:rgba(127,127,127,.15);border-radius:20px;padding:0 16px;height:52px;min-width:0}
-.mp-search input#sq{border:0;background:transparent;margin:0;padding:0;font-size:16px;outline:none;width:100%;color:inherit;border-radius:0}
+.mp-bar{display:flex;gap:8px;align-items:center;margin:6px 0 12px;width:100%;max-width:100%;box-sizing:border-box}
+.mp-search{flex:1 1 auto;display:flex;align-items:center;gap:8px;background:rgba(127,127,127,.15);border-radius:18px;padding:0 12px;height:48px;min-width:0;overflow:hidden}
+.mp-search input#sq{flex:1 1 auto;min-width:0;width:100%;border:0;background:transparent;margin:0;padding:0;font-size:15px;outline:none;color:inherit;border-radius:0;text-overflow:ellipsis}
 body.dark-mode .mp-search input#sq{border:0;background:transparent}
 .mp-x{border:0;background:none;color:inherit;opacity:.55;padding:4px;display:inline-flex;cursor:pointer}
 .mp-ic{position:relative;width:52px;height:52px;border-radius:20px;border:0;background:rgba(127,127,127,.15);color:inherit;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
@@ -797,6 +797,7 @@ function applyFilt(arr) {
   var gAll = (typeof gmap === "function" && typeof allv === "function") ? gmap(allv()) : {};
 
   var a = (arr || []).filter(function(p) {
+    if (isNonFoodAddressPlace(p) || isExcludedBarOrStore(p)) return false;
     var g = gAll[keyOf(p)];
     var c = (g && g.cat) || p.cat || getRestoCat(p.n, p.type, p.priceLunch, p.cuisine, p.types, p.primaryType);
     var cuiList = getPlaceCuisineList(p);
@@ -928,7 +929,12 @@ function priceLevelNewToCat(name, types, priceLevel, primaryType, reviews) {
   if (priceLevel === "PRICE_LEVEL_EXPENSIVE" || priceLevel === 3) return "trad_high";
   if (priceLevel === "PRICE_LEVEL_INEXPENSIVE" || priceLevel === "PRICE_LEVEL_FREE" || priceLevel === 1) return "trad_low";
   if (priceLevel === "PRICE_LEVEL_MODERATE" || priceLevel === 2) {
-    return getRestoCat(name, "restaurant", 22, "", t, primaryType, revText);
+    var byText = getRestoCat(name, "restaurant", null, "", t, primaryType, revText);
+    if (byText === "trad_high") return "trad_high";
+    if (/\b(brasserie|bouillon|auberge|grill|steakhouse|entrecôte|entrecote|fruits de mer|écailler|ecailler|traiteur|table|maison|atelier|comptoir|cave)\b/i.test((name || "") + " " + revText)) {
+      return "trad_high";
+    }
+    return "trad_low";
   }
   return semanticCat;
 }
@@ -1249,9 +1255,33 @@ function isExcludedBarOrStore(place) {
   return false;
 }
 
+function isTransitOrStationQuery(q) {
+  var s = (q || "").trim();
+  if (!s) return false;
+  var hasFoodWord = /\b(restaurant|resto|traiteur|brasserie|bistrot|bistro|pizza|pizzeria|burger|sushi|kebab|trattoria|ramen|tacos|crêperie|creperie)\b/i.test(s);
+  if (hasFoodWord) return false;
+  return /^(m[ée]tro|station(?:\s+de\s+m[ée]tro)?|rer|gare(?:\s+de|\s+du|\s+des|\s+d'|\s+saint)?|tram(?:way)?|arr[êe]t(?:\s+de\s+bus|\s+de\s+tram)?)\b/i.test(s) ||
+         /\b(station\s+de\s+m[ée]tro|m[ée]tro\s+[a-zà-ÿ0-9'’\-]+|rer\s+[a-e]\b|gare\s+(?:du\s+nord|de\s+l'est|de\s+lyon|montparnasse|saint-lazare|d'austerlitz|de\s+bercy))\b/i.test(s);
+}
+
+function isTransitOrStationPlace(place) {
+  if (!place) return false;
+  var pType = place.primaryType ? String(place.primaryType).toLowerCase() : "";
+  var t = Array.isArray(place.types) ? place.types.map(function(x) { return String(x).toLowerCase(); }) : [];
+  if (pType && t.indexOf(pType) < 0) t.unshift(pType);
+  var transitTypes = [
+    "subway_station", "train_station", "transit_station", "light_rail_station",
+    "bus_station", "bus_stop", "ferry_terminal", "airport"
+  ];
+  if (t.some(function(x) { return transitTypes.indexOf(x) > -1; })) return true;
+  var nameStr = (place.n || place.name || (place.displayName && place.displayName.text) || "").trim();
+  return isTransitOrStationQuery(nameStr);
+}
+
 function isStreetOrAddressQuery(q) {
   var s = (q || "").trim();
   if (!s) return false;
+  if (isTransitOrStationQuery(s)) return true;
   var hasFoodWord = /\b(restaurant|resto|traiteur|brasserie|bistrot|bistro|pizza|pizzeria|burger|sushi|kebab|trattoria|ramen|tacos|crêperie|creperie|chez|maison|atelier|comptoir|table)\b/i.test(s);
   if (hasFoodWord) return false;
   if (/^\d{1,5}[\s,]+(bis|ter)?[\s,]*(rue|avenue|av\.?|boulevard|bd\.?|blvd\.?|place|pl\.?|impasse|allée|allee|chemin|cours|quai|passage|villa|square|voie|sentier|faubourg|fg\.?)\b/i.test(s)) return true;
@@ -1263,6 +1293,7 @@ function isStreetOrAddressQuery(q) {
 
 function isNonFoodAddressPlace(place) {
   if (!place) return false;
+  if (isTransitOrStationPlace(place)) return true;
   var t = Array.isArray(place.types) ? place.types.map(function(x) { return String(x).toLowerCase(); }) : [];
   if (place.primaryType) t.unshift(String(place.primaryType).toLowerCase());
 
@@ -1273,7 +1304,7 @@ function isNonFoodAddressPlace(place) {
     "street_address", "route", "premise", "subpremise", "intersection",
     "neighborhood", "sublocality", "sublocality_level_1", "locality",
     "postal_code", "administrative_area_level_1", "administrative_area_level_2",
-    "plus_code", "geocode"
+    "plus_code", "geocode", "point_of_interest", "establishment"
   ];
   var isGeoOnly = t.some(function(x) { return addressTypes.indexOf(x) > -1; });
   var nameStr = (place.n || place.name || (place.displayName && place.displayName.text) || "").trim();
@@ -1534,20 +1565,65 @@ function executeCatSearch(loc) {
         });
         pushUnique((respF && respF.places ? respF.places : []).map(mapPlace));
       } else if (PlaceClass && activeCat && typeof PlaceClass.searchByText === "function") {
-        var respCat = await PlaceClass.searchByText({
-          textQuery: "restaurant" + catQuerySuffix,
-          fields: fields,
-          locationBias: { center: { lat: loc.lat, lng: loc.lng }, radius: Math.max(rad, 3000) },
-          maxResultCount: 20,
-          language: "fr"
+        var catQueriesMap = {
+          trad_high: ["restaurant traditionnel", "brasserie restaurant", "restaurant chic", "restaurant français"],
+          trad_low: ["restaurant pas cher", "bouillon restaurant", "crêperie cantine"],
+          bistro: ["bistrot bistronomique", "restaurant bistronomie", "cave à manger"],
+          gastronomy: ["restaurant gastronomique", "restaurant étoilé", "haute gastronomie"],
+          fast: ["fast food", "burger kebab tacos"]
+        };
+        var qList = catQueriesMap[activeCat] || ["restaurant" + catQuerySuffix];
+        var catTasks = qList.map(function(tq) {
+          return PlaceClass.searchByText({
+            textQuery: tq,
+            fields: fields,
+            locationBias: { center: { lat: loc.lat, lng: loc.lng }, radius: Math.max(rad, 3000) },
+            maxResultCount: 20,
+            language: "fr"
+          }).then(function(respCat) {
+            return (respCat && respCat.places ? respCat.places : []).map(function(raw) {
+              var mp = mapPlace(raw, false);
+              if (activeCat === "gastronomy" && (raw.priceLevel === "PRICE_LEVEL_VERY_EXPENSIVE" || raw.priceLevel === "PRICE_LEVEL_EXPENSIVE")) {
+                mp.cat = "gastronomy";
+              }
+              if (activeCat === "trad_high") {
+                var pl = raw.priceLevel;
+                var isNotCheap = pl !== "PRICE_LEVEL_INEXPENSIVE" && pl !== "PRICE_LEVEL_FREE" && pl !== 1;
+                if (mp.cat !== "fast" && mp.cat !== "gastronomy" && isNotCheap && (pl === "PRICE_LEVEL_EXPENSIVE" || pl === "PRICE_LEVEL_MODERATE" || pl === 3 || pl === 2 || !pl)) {
+                  mp.cat = "trad_high";
+                }
+              }
+              return mp;
+            }).filter(function(p) {
+              if (isNonFoodAddressPlace(p) || isExcludedBarOrStore(p)) return false;
+              if (!num(p.lat) || !num(p.lng)) return true;
+              return dist(loc.lat, loc.lng, p.lat, p.lng) * 1000 <= Math.max(rad * 1.5, 3500);
+            });
+          }).catch(function() { return []; });
         });
-        pushUnique((respCat && respCat.places ? respCat.places : []).map(function(raw) {
-          var mp = mapPlace(raw, false);
-          if (activeCat === "gastronomy" && (raw.priceLevel === "PRICE_LEVEL_VERY_EXPENSIVE" || raw.priceLevel === "PRICE_LEVEL_EXPENSIVE")) {
-            mp.cat = "gastronomy";
-          }
-          return mp;
-        }));
+        if (typeof PlaceClass.searchNearby === "function" && activeCat === "trad_high") {
+          catTasks.push(
+            PlaceClass.searchNearby({
+              fields: fields,
+              locationRestriction: { center: { lat: loc.lat, lng: loc.lng }, radius: rad },
+              includedPrimaryTypes: ["restaurant", "french_restaurant", "steak_house", "seafood_restaurant", "italian_restaurant", "bistro"],
+              rankPreference: "POPULARITY",
+              maxResultCount: 20,
+              language: "fr"
+            }).then(function(rNear) {
+              return (rNear && rNear.places ? rNear.places : []).map(function(raw) {
+                var mp = mapPlace(raw, false);
+                var pl = raw.priceLevel;
+                if (mp.cat !== "fast" && mp.cat !== "gastronomy" && (pl === "PRICE_LEVEL_EXPENSIVE" || pl === "PRICE_LEVEL_MODERATE" || pl === 3 || pl === 2)) {
+                  mp.cat = "trad_high";
+                }
+                return mp;
+              }).filter(function(p) { return !isNonFoodAddressPlace(p) && !isExcludedBarOrStore(p); });
+            }).catch(function() { return []; })
+          );
+        }
+        var catResults = await Promise.all(catTasks);
+        catResults.forEach(pushUnique);
       } else if (PlaceClass && !activeCui && !activeCat) {
         var nearEat = await fetchRestaurantsAndCaterersAround(PlaceClass, fields, loc, rad, S.slabel || "");
         pushUnique(nearEat);
@@ -2510,11 +2586,36 @@ function searchPlaces(q){
             return;
           }
 
-          // Si la recherche est une adresse (ex: "22 boulevard de belleville"), géocoder ou localiser via Places et chercher uniquement restaurants & traiteurs autour
+          // Si la recherche est une station de métro / gare ou une adresse, localiser le point puis ne renvoyer QUE les restaurants & traiteurs autour
           if (isStreetOrAddressQuery(q)) {
-            var geoLoc = await new Promise(function(resGeo) {
-              geocode(q, function(pt) { resGeo(pt); });
-            });
+            var geoLoc = null;
+            var isStationQ = isTransitOrStationQuery(q);
+            if (isStationQ) {
+              try {
+                var respSt = await PlaceClass.searchByText({
+                  textQuery: q + ", France",
+                  fields: ["id", "displayName", "location", "formattedAddress", "types", "primaryType"],
+                  locationBias: { center: { lat: center.lat, lng: center.lng }, radius: 25000 },
+                  maxResultCount: 3,
+                  language: "fr"
+                });
+                var stPlaces = (respSt && respSt.places) || [];
+                var bestSt = stPlaces.find(function(sp) { return isTransitOrStationPlace(sp); }) || stPlaces[0];
+                if (bestSt && bestSt.location) {
+                  var sLat = typeof bestSt.location.lat === "function" ? bestSt.location.lat() : bestSt.location.lat;
+                  var sLng = typeof bestSt.location.lng === "function" ? bestSt.location.lng() : bestSt.location.lng;
+                  var sName = (bestSt.displayName && bestSt.displayName.text) || q;
+                  if (num(sLat) && num(sLng)) {
+                    geoLoc = { lat: sLat, lng: sLng, label: sName };
+                  }
+                }
+              } catch (eSt) {}
+            }
+            if (!geoLoc) {
+              geoLoc = await new Promise(function(resGeo) {
+                geocode(q, function(pt) { resGeo(pt); });
+              });
+            }
             if (!geoLoc || !num(geoLoc.lat) || !num(geoLoc.lng)) {
               try {
                 var respGeoTxt = await PlaceClass.searchByText({
@@ -2539,7 +2640,8 @@ function searchPlaces(q){
               S.sc = { lat: geoLoc.lat, lng: geoLoc.lng };
               S.mapC = { lat: geoLoc.lat, lng: geoLoc.lng };
               if (S.filt.sort === "auto") S.filt.sort = "near";
-              var mergedAddr = await fetchRestaurantsAndCaterersAround(PlaceClass, fields, geoLoc, rad, geoLoc.label || q);
+              var stationRad = isStationQ ? Math.min(rad, 1200) : rad;
+              var mergedAddr = await fetchRestaurantsAndCaterersAround(PlaceClass, fields, geoLoc, stationRad, geoLoc.label || q);
               resolve(mergeCommunity(mergedAddr));
               return;
             }
@@ -2605,21 +2707,23 @@ function searchPlaces(q){
             return;
           }
 
-          // Si Google renvoie uniquement une adresse/rue, rechercher uniquement les restaurants et traiteurs autour de ce point
-          if (mappedT.length && mappedT.every(isNonFoodAddressPlace) && num(mappedT[0].lat) && num(mappedT[0].lng)) {
+          // Si le premier résultat Google est une station de métro / gare ou si tous les résultats sont des adresses/lieux non-food, chercher uniquement les restaurants & traiteurs autour
+          var firstIsTransit = mappedT.length && isTransitOrStationPlace(mappedT[0]) && num(mappedT[0].lat) && num(mappedT[0].lng);
+          if ((firstIsTransit || (mappedT.length && mappedT.every(isNonFoodAddressPlace))) && num(mappedT[0].lat) && num(mappedT[0].lng)) {
             var aLoc = { lat: mappedT[0].lat, lng: mappedT[0].lng };
             S.smode = "address";
-            S.slabel = mappedT[0].a || mappedT[0].n || q;
+            S.slabel = mappedT[0].n || mappedT[0].a || q;
             S.sc = aLoc;
             S.mapC = aLoc;
             if (S.filt.sort === "auto") S.filt.sort = "near";
-            var mappedNearAddr = await fetchRestaurantsAndCaterersAround(PlaceClass, fields, aLoc, rad, mappedT[0].a || q);
+            var nearRad = firstIsTransit ? Math.min(rad, 1200) : rad;
+            var mappedNearAddr = await fetchRestaurantsAndCaterersAround(PlaceClass, fields, aLoc, nearRad, mappedT[0].n || mappedT[0].a || q);
             resolve(mergeCommunity(mappedNearAddr));
             return;
           }
 
-          // Filtrer les résultats qui sont de simples adresses sans être des restos
-          mappedT = mappedT.filter(function(p) { return !isNonFoodAddressPlace(p); });
+          // Filtrer les résultats qui sont des adresses, stations, magasins ou non liés à la nourriture
+          mappedT = mappedT.filter(function(p) { return !isNonFoodAddressPlace(p) && !isExcludedBarOrStore(p); });
           if(mappedT.length && num(mappedT[0].lat) && num(mappedT[0].lng)){
             S.sc = {lat: mappedT[0].lat, lng: mappedT[0].lng};
             S.mapC = {lat: mappedT[0].lat, lng: mappedT[0].lng};
