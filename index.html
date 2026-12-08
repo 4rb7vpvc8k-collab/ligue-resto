@@ -1053,7 +1053,11 @@ var S={
   topPickTab: "visited",
   topPickQ: "",
   topPickRes: null,
-  topPickBusy: false
+  topPickBusy: false,
+  rankSub: "members",
+  lgSearchQ: "",
+  lgStyleFilt: "",
+  lgCuiFilt: ""
 
 };
 
@@ -2237,6 +2241,10 @@ var _appEl=document.getElementById("app");
 if(_appEl.innerHTML!==h){_appEl.innerHTML=h;}
 var _hr=document.querySelector(".pg-hero");if(_hr){_hr.style.paddingTop="68px";_hr.style.minHeight="295px";applyHeroBand(true)}else{applyHeroBand(false)}
 if(S.tab==="map")initMap();
+if(S.tab==="me"&&!S.viewUser&&(S.pt||"prof")==="prof"&&!S.sub){
+  var _meMine=allv().filter(function(x){return x.uid===S.uid});
+  initProfileUserMap(groups(_meMine));
+}
 applyEmptyText();
 if(S.noteOpen){updateNoteSheetBody()}}
 
@@ -3320,7 +3328,7 @@ function drawMarkers(){
 
   Object.keys(g).forEach(function(k){
     var o = g[k];
-    if(!num(o.lat) || !num(o.lng)) return;
+    if(!o || !o.c || o.c <= 0 || !num(o.lat) || !num(o.lng)) return;
     if(hasSearch && !srKeys[k]) return;
     seen[k] = 1;
     var i = S.mk.push(o) - 1;
@@ -5023,34 +5031,106 @@ function lgxRv(x){
 }
 
 function lgxRank(list){
-  var by={};
-  list.forEach(function(x){
-    if(!x.uid||isB(x.uid))return;
-    var u=by[x.uid]=by[x.uid]||{uid:x.uid,pseudo:x.pseudo||"?",col:x.col||colOf(x),n:0,s:0};
-    u.n++;u.s+=x.note;
-  });
-  var a=Object.keys(by).map(function(k){return by[k]}).sort(function(x,y){return y.n-x.n||(y.s/y.n)-(x.s/x.n)});
-  if(!a.length)return '<div class="lgx-empty"><b>Aucun classement</b><p>Personne n’a encore noté de resto ici.</p></div>';
-  var pod='',rest=a;
-  if(a.length>=3){
-    var ord=[a[1],a[0],a[2]],cls=["","first",""],pos=[2,1,3];
-    pod='<div class="lgx-pod">'+ord.map(function(u,i){
-      var ulink=(u.uid&&u.uid!==S.uid)?' onclick="openUser(\''+encodeURIComponent(u.uid)+'\',\''+encodeURIComponent(u.pseudo)+'\')" style="cursor:pointer"':'';
-      return '<div class="lgx-pc '+cls[i]+'" style="min-height:'+(pos[i]===1?150:pos[i]===2?120:102)+'px"'+ulink+'><div class="n">'+pos[i]+'</div><div class="t">'+esc(u.pseudo)+'</div><div class="s">'+u.n+' avis · '+(u.s/u.n).toFixed(1)+'</div></div>';
-    }).join("")+'</div>';
-    rest=a.slice(3);
+  return lgxRankMonthly(S.league || S.leagues[0], list);
+}
+
+function lgxRankMonthly(code, list){
+  var now = new Date();
+  var monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  var monthRevs = (list || []).filter(function(x){ return (x.ts || 0) >= monthStart; });
+  var sub = S.rankSub || "members";
+
+  var h = '<div class="lgx-switch" style="margin-bottom:14px">' +
+    '<button class="lgx-pill ' + (sub === "members" ? "on" : "") + '" onclick="S.rankSub='members';render()">Membres</button>' +
+    '<button class="lgx-pill ' + (sub === "restos" ? "on" : "") + '" onclick="S.rankSub='restos';render()">Restaurants</button>' +
+  '</div>';
+
+  if(sub === "members"){
+    var byU = {};
+    monthRevs.forEach(function(x){
+      if(!x.uid || isB(x.uid)) return;
+      var u = byU[x.uid] = byU[x.uid] || {uid: x.uid, pseudo: x.pseudo || "?", col: x.col || colOf(x), n: 0, s: 0};
+      u.n++; u.s += (x.note || 0);
+    });
+    var arrU = Object.keys(byU).map(function(k){ return byU[k]; }).sort(function(a, b){
+      return b.n - a.n || (b.s / b.n) - (a.s / a.n);
+    });
+    if(!arrU.length) return h + '<div class="lgx-empty"><b>Aucun avis ce mois-ci</b><p>Le classement des membres s’affichera dès le premier avis du mois.</p></div>';
+    var pod = '', rest = arrU;
+    if(arrU.length >= 3){
+      var ord = [arrU[1], arrU[0], arrU[2]], cls = ["", "first", ""], pos = [2, 1, 3];
+      pod = '<div class="lgx-pod">' + ord.map(function(u, i){
+        var ulink = (u.uid && u.uid !== S.uid) ? ' onclick="openUser('' + encodeURIComponent(u.uid) + '','' + encodeURIComponent(u.pseudo) + '')" style="cursor:pointer"' : '';
+        return '<div class="lgx-pc ' + cls[i] + '" style="min-height:' + (pos[i]===1?150:pos[i]===2?120:102) + 'px"' + ulink + '><div class="n">' + pos[i] + '</div><div class="t">' + esc(u.pseudo) + '</div><div class="s">' + u.n + ' avis · ' + (u.s/u.n).toFixed(1).replace(".", ",") + '</div></div>';
+      }).join("") + '</div>';
+      rest = arrU.slice(3);
+    }
+    return h + pod + rest.map(function(u, i){
+      var p = arrU.length >= 3 ? i + 4 : i + 1;
+      var ulink = (u.uid && u.uid !== S.uid) ? ' onclick="openUser('' + encodeURIComponent(u.uid) + '','' + encodeURIComponent(u.pseudo) + '')" style="cursor:pointer"' : '';
+      return '<div class="lgx-row"><div class="lgx-rk">' + p + '</div><div class="lgx-av" style="background:' + u.col + '"' + ulink + '>' + lgIni(u.pseudo) + '</div>' +
+        '<div class="lgx-meta"' + ulink + '><div class="lgx-nm">' + esc(u.pseudo) + '</div><div class="lgx-sub">Moyenne ' + (u.s/u.n).toFixed(1).replace(".", ",") + '/5</div></div>' +
+        '<b>' + u.n + ' avis</b></div>';
+    }).join("");
   }
-  return pod+rest.map(function(u,i){
-    var p=a.length>=3?i+4:i+1;
-    var ulink=(u.uid&&u.uid!==S.uid)?' onclick="openUser(\''+encodeURIComponent(u.uid)+'\',\''+encodeURIComponent(u.pseudo)+'\')" style="cursor:pointer"':'';
-    return '<div class="lgx-row"><div class="lgx-rk">'+p+'</div><div class="lgx-av" style="background:'+u.col+'"'+ulink+'>'+lgIni(u.pseudo)+'</div>'+
-      '<div class="lgx-meta"'+ulink+'><div class="lgx-nm">'+esc(u.pseudo)+'</div><div class="lgx-sub">Moyenne '+(u.s/u.n).toFixed(1)+'/5</div></div>'+
-      '<b>'+u.n+' avis</b></div>';
+
+  var monthRestos = groups(monthRevs).sort(function(a, b){
+    return (b.s / b.c) - (a.s / a.c) || b.c - a.c;
+  });
+  if(!monthRestos.length) return h + '<div class="lgx-empty"><b>Aucun restaurant noté ce mois-ci</b><p>Les meilleures moyennes du mois apparaîtront ici.</p></div>';
+  return h + monthRestos.map(function(o, i){
+    var avg = (o.s / o.c).toFixed(1).replace(".", ",");
+    return '<div class="lgx-row" style="cursor:pointer" onclick="openO(' + hp(o) + ')">' +
+      '<div class="lgx-rk">' + (i + 1) + '</div>' +
+      '<div class="lgx-meta"><div class="lgx-nm">' + esc(o.n) + dot(o) + '</div><div class="lgx-sub">' + o.c + ' avis ce mois-ci</div></div>' +
+      '<b>★ ' + avg + '</b></div>';
+  }).join("");
+}
+
+function lgxSearchLeague(revList){
+  var leagueRestos = groups(revList || []);
+  var q = strip(S.lgSearchQ || "");
+  var filtered = leagueRestos.filter(function(o){
+    var matchName = !q || strip(o.n).indexOf(q) > -1 || strip(o.a || "").indexOf(q) > -1;
+    var sk = getStyleKey(o.cat || getRestoCat(o.n, o.type, o.priceLunch, o.cuisine));
+    var matchStyle = !S.lgStyleFilt || sk === S.lgStyleFilt;
+    var cuiList = getPlaceCuisineList(o);
+    var matchCui = !S.lgCuiFilt || cuiList.indexOf(S.lgCuiFilt) > -1 || o.cat === S.lgCuiFilt;
+    return matchName && matchStyle && matchCui;
+  });
+
+  var h = '<div class="lgx-search">' + lgi("search") +
+    '<input class="lgx-in" placeholder="Rechercher un resto de la ligue…" value="' + esc(S.lgSearchQ || "") + '" oninput="S.lgSearchQ=this.value;render()">' +
+    (S.lgSearchQ ? '<button class="lgx-x" onclick="S.lgSearchQ='';render()">' + lgi("x") + '</button>' : '') +
+  '</div>';
+
+  h += '<div class="pf-sort-chips" style="margin-bottom:8px">' +
+    Object.keys(STYLE_CAT_MAP).map(function(k){
+      return '<button class="pf-schip' + (S.lgStyleFilt === k ? ' on' : '') + '" onclick="S.lgStyleFilt=(S.lgStyleFilt==='' + k + ''?'':'' + k + '');render()"><span class="dot-badge" style="background:' + STYLE_CAT_MAP[k].color + ';margin-right:4px"></span>' + esc(STYLE_CAT_MAP[k].label) + '</button>';
+    }).join("") +
+  '</div>';
+
+  h += '<div class="pf-sort-chips" style="margin-bottom:14px">' +
+    Object.keys(CUISINE_CAT_MAP).map(function(k){
+      return '<button class="pf-schip' + (S.lgCuiFilt === k ? ' on' : '') + '" onclick="S.lgCuiFilt=(S.lgCuiFilt==='' + k + ''?'':'' + k + '');render()">' + esc(CUISINE_CAT_MAP[k].label) + '</button>';
+    }).join("") +
+  '</div>';
+
+  if(!leagueRestos.length){
+    return h + '<div class="lgx-empty"><b>Aucun restaurant dans cette ligue</b><p>Notez un premier restaurant pour pouvoir le rechercher ici.</p></div>';
+  }
+  if(!filtered.length){
+    return h + '<div class="lgx-empty"><b>Aucun résultat dans la ligue</b><p>Aucun restaurant de cette ligue ne correspond à ta recherche ou tes filtres.</p></div>';
+  }
+
+  return h + filtered.map(function(o){
+    var avg = o.s / o.c;
+    return mpCard(o, 'openO(' + hp(o) + ')', avg, o.c);
   }).join("");
 }
 
 function lgxTopReviews(list){
-  var b=list.filter(function(x){return x.note>=4}).sort(function(x,y){return y.note-x.note||y.ts-x.ts});
+  var b=(list||[]).filter(function(x){return x.note>=4}).sort(function(x,y){return y.note-x.note||y.ts-x.ts});
   if(!b.length)return '<div class="lgx-empty"><b>Aucun top avis</b><p>Les avis 4 étoiles et plus apparaîtront ici.</p></div>';
   return b.map(lgxRv).join("");
 }
@@ -5061,31 +5141,33 @@ function lgxMembersView(c){
     var cnt=list.filter(function(x){return x.uid===m.uid}).length;
     var isMe=m.uid===S.uid,f=hasFriend(m.uid);
     var adm=isLeagueAdmin(c, m.uid);
-    var ulink=!isMe?' onclick="openUser(\''+encodeURIComponent(m.uid)+'\',\''+encodeURIComponent(m.pseudo)+'\')"':'';
+    var ulink=!isMe?' onclick="openUser(''+encodeURIComponent(m.uid)+'',''+encodeURIComponent(m.pseudo)+'')"':'';
     return '<div class="lgx-row"><div class="lgx-av" style="background:'+m.col+'"'+ulink+'>'+lgIni(m.pseudo)+'</div>'+
       '<div class="lgx-meta"'+ulink+'><div class="lgx-nm">'+esc(m.pseudo)+(adm?' <span class="lgx-admin-tag">(admin)</span>':'')+'</div><div class="lgx-sub">'+cnt+' avis</div></div>'+
       (isMe?'<span class="lgx-sub">Moi</span>'
-        :'<button class="lgx-btn '+(f?'':'pri')+'" onclick="'+(f?'delFriend(\''+esc(m.uid)+'\')':'addFriend(\''+esc(m.uid)+'\',\''+esc(m.pseudo)+'\')')+'">'+(f?'Suivi':'Suivre')+'</button>')+'</div>';
+        :'<button class="lgx-btn '+(f?'':'pri')+'" onclick="'+(f?'delFriend(''+esc(m.uid)+'')':'addFriend(''+esc(m.uid)+'',''+esc(m.pseudo)+'')')+'">'+(f?'Suivi':'Suivre')+'</button>')+'</div>';
   }).join("");
 }
 
 function lgxDetail(){
-  var c=S.league||S.leagues[0],rev=sortReviewsBy(lrev(c),S.lrsort),mem=lgMembers(c);
+  var c=S.league||S.leagues[0];
+  var rev=lrev(c).slice().sort(function(a,b){return (b.ts||0)-(a.ts||0);});
+  var mem=lgMembers(c);
   var photo=S.leaguePhotos&&S.leaguePhotos[c],ec=esc(c);
   var nf=getLeagueNotif(c);
   var body;
-  if(S.lv==="feed")body=rev.length?(reviewSortBar(S.lrsort,"setLeagueRevSort")+rev.map(lgxRv).join("")):'<div class="lgx-empty"><b>Aucun avis dans cette ligue</b><p>Sois le premier à publier une note ici.</p><button class="lgx-cta" onclick="openNoteSheet()">Noter un resto</button></div>';
-  else if(S.lv==="rank")body=lgxRank(rev);
-  else if(S.lv==="best")body=lgxTopReviews(rev);
+  if(S.lv==="feed")body=rev.length?rev.map(lgxRv).join(""):'<div class="lgx-empty"><b>Aucun avis dans cette ligue</b><p>Sois le premier à publier une note ici.</p><button class="lgx-cta" onclick="openNoteSheet()">Noter un resto</button></div>';
+  else if(S.lv==="rank")body=lgxRankMonthly(c,rev);
+  else if(S.lv==="search")body=lgxSearchLeague(rev);
   else body=lgxMembersView(c);
 
   return status()+'<div class="lgx">'+
     '<div class="lgx-bar">'+
       '<button class="lgx-ic" onclick="closeLeagueCard()" title="Retour">'+lgi("back")+'</button>'+
       '<div class="lgx-bar-r">'+
-        '<button class="lgx-ic" onclick="lgMenu(\''+ec+'\')" title="Notifications">'+lgi("bell")+(nf.enabled?'<span class="bell-dot" style="width:9px;height:9px;min-width:9px;padding:0;background:#34C759"></span>':'')+'</button>'+
-        '<button class="lgx-ic" onclick="share(\''+ec+'\')" title="Inviter">'+lgi("share")+'</button>'+
-        '<button class="lgx-ic" onclick="lgMenu(\''+ec+'\')" title="Options">'+lgi("more")+'</button>'+
+        '<button class="lgx-ic" onclick="lgMenu(''+ec+'')" title="Notifications">'+lgi("bell")+(nf.enabled?'<span class="bell-dot" style="width:9px;height:9px;min-width:9px;padding:0;background:#34C759"></span>':'')+'</button>'+
+        '<button class="lgx-ic" onclick="share(''+ec+'')" title="Inviter">'+lgi("share")+'</button>'+
+        '<button class="lgx-ic" onclick="lgMenu(''+ec+'')" title="Options">'+lgi("more")+'</button>'+
       '</div>'+
     '</div>'+
     '<div class="lgx-hero '+(photo?'has-photo':'')+'" style="'+lgBg(photo)+'">'+
@@ -5094,13 +5176,13 @@ function lgxDetail(){
       '<div class="lgx-hero-bot">'+
         '<div class="lgx-stats"><div><b>'+mem.length+'</b><span>'+(mem.length>1?'membres':'membre')+'</span></div><div><b>'+rev.length+'</b><span>avis</span></div></div>'+
         '<div class="lgx-hero-bot-r">'+
-          '<button class="lgx-code-chip" title="Copier le code" onclick="event.stopPropagation();lgCopy(this,\''+ec+'\')">'+lgi("copy")+'<span>'+ec+'</span></button>'+
-          '<button class="lgx-photo-btn" onclick="event.stopPropagation();pickLeaguePhoto(\''+ec+'\')">'+lgi("camera")+'<span>'+(photo?'Photo':'Ajouter photo')+'</span></button>'+
+          '<button class="lgx-code-chip" title="Copier le code" onclick="event.stopPropagation();lgCopy(this,''+ec+'')">'+lgi("copy")+'<span>'+ec+'</span></button>'+
+          '<button class="lgx-photo-btn" onclick="event.stopPropagation();pickLeaguePhoto(''+ec+'')">'+lgi("camera")+'<span>'+(photo?'Photo':'Ajouter photo')+'</span></button>'+
         '</div>'+
       '</div>'+
     '</div>'+
-    '<div class="lgx-switch">'+[["feed","Fil"],["rank","Classement"],["best","Top avis"],["members","Membres"]].map(function(t){
-      return '<button class="lgx-pill '+(S.lv===t[0]?"on":"")+'" onclick="S.lv=\''+t[0]+'\';render()">'+t[1]+'</button>';
+    '<div class="lgx-switch">'+[["feed","Fil"],["rank","Classement"],["search","Rechercher"],["members","Membres"]].map(function(t){
+      return '<button class="lgx-pill '+(S.lv===t[0]?"on":"")+'" onclick="S.lv=''+t[0]+'';render()">'+t[1]+'</button>';
     }).join("")+'</div>'+
     body+'</div>';
 }
@@ -5569,14 +5651,44 @@ function pfSub(c){
   }
   return h+'</div>';
 }
+function pfUserMapHTML(c){
+  var places=(c.mr||[]).filter(function(o){return o.c>0&&num(o.lat)&&num(o.lng)});
+  var title=c.own?"Ma carte des restos":"Sa carte des restos";
+  var h='<div class="pf-h2">'+title+' <small style="font-size:13px;opacity:.6;font-weight:600">'+places.length+' lieu'+(places.length>1?'x':'')+'</small></div>';
+  if(!places.length){
+    return h+'<div class="pf-empty"><b>'+(c.own?"Aucun restaurant noté sur ta carte":"Aucun restaurant noté pour l’instant")+'</b>'+(c.own?'<p>Note un restaurant pour le voir apparaître sur ta carte personnelle.</p><button onclick="openNoteSheet()">Noter un resto</button>':'')+'</div>';
+  }
+  return h+'<div id="pf-user-map" style="height:230px;border-radius:22px;overflow:hidden;border:1px solid var(--bd);margin-bottom:14px"></div>';
+}
+function initProfileUserMap(mr){
+  var el=document.getElementById("pf-user-map");
+  if(!el)return;
+  var pts=(mr||[]).filter(function(o){return o.c>0&&num(o.lat)&&num(o.lng)});
+  if(!pts.length)return;
+  loadGoogleMaps(function(){
+    var isDark=ls("lr_theme")==="dark";
+    var map=new google.maps.Map(el,{center:{lat:pts[0].lat,lng:pts[0].lng},zoom:13,disableDefaultUI:true,gestureHandling:"greedy",styles:isDark?GMAPS_DARK_STYLE:[]});
+    var bounds=new google.maps.LatLngBounds();
+    var info=new google.maps.InfoWindow();
+    pts.forEach(function(o){
+      var avg=o.s/o.c;
+      bounds.extend({lat:o.lat,lng:o.lng});
+      var mk=new google.maps.Marker({position:{lat:o.lat,lng:o.lng},map:map,title:o.n,icon:makeBellyPinIcon(avg,true,getRestoColor(o))});
+      mk.addListener("click",function(){
+        info.setContent('<div style="padding:3px 4px"><b>'+esc(o.n)+'</b><br><span style="color:#E5B83F">'+stars(avg)+'</span> <b>'+avg.toFixed(1).replace(".",",")+'</b></div>');
+        info.open(map,mk);
+      });
+    });
+    if(pts.length>1)map.fitBounds(bounds,32);
+  });
+}
 function pfTabs(c){
   var h=pfSwitch(c);
   if(c.pt==="agenda")return h+pfAgenda(c.mine,c.own?"Ton agenda est vide":"Son agenda est vide",c.own);
   if(c.pt==="wish")return h+pfGrid(c.wish,c.own?"Ta liste est vide":"Aucun resto à tester",c.own);
   h+=c.idcard;
   h+=pfTop(c.top,c.own,c.own?"Mon top 5":"Son top 5");
-  h+='<div class="pf-h2">Derniers avis'+(c.mine.length>4?'<button onclick="'+c.setPt("agenda")+'">Tout voir</button>':'')+'</div>';
-  h+=c.mine.length?c.mine.slice(0,3).map(function(x){return pfRv(x,c.own)}).join(""):'<div class="pf-empty"><b>'+(c.own?"Tu n’as encore rien noté":"Aucun avis pour l’instant")+'</b>'+(c.own?'<p>Note ton premier resto pour remplir ton profil.</p><button onclick="openNoteSheet()">Noter un resto</button>':'')+'</div>';
+  h+=pfUserMapHTML(c);
   return h+pfLinks(c);
 }
 function pfLinks(c){
