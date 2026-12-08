@@ -5041,8 +5041,8 @@ function lgxRankMonthly(code, list){
   var sub = S.rankSub || "members";
 
   var h = '<div class="lgx-switch" style="margin-bottom:14px">' +
-    '<button class="lgx-pill ' + (sub === "members" ? "on" : "") + '" onclick="S.rankSub='members';render()">Membres</button>' +
-    '<button class="lgx-pill ' + (sub === "restos" ? "on" : "") + '" onclick="S.rankSub='restos';render()">Restaurants</button>' +
+    '<button class="lgx-pill ' + (sub === "members" ? "on" : "") + '" onclick="S.rankSub=\'members\';render()">Membres</button>' +
+    '<button class="lgx-pill ' + (sub === "restos" ? "on" : "") + '" onclick="S.rankSub=\'restos\';render()">Restaurants</button>' +
   '</div>';
 
   if(sub === "members"){
@@ -5060,14 +5060,14 @@ function lgxRankMonthly(code, list){
     if(arrU.length >= 3){
       var ord = [arrU[1], arrU[0], arrU[2]], cls = ["", "first", ""], pos = [2, 1, 3];
       pod = '<div class="lgx-pod">' + ord.map(function(u, i){
-        var ulink = (u.uid && u.uid !== S.uid) ? ' onclick="openUser('' + encodeURIComponent(u.uid) + '','' + encodeURIComponent(u.pseudo) + '')" style="cursor:pointer"' : '';
+        var ulink = (u.uid && u.uid !== S.uid) ? ' onclick="openUser(\'' + encodeURIComponent(u.uid) + '\',\'' + encodeURIComponent(u.pseudo) + '\')" style="cursor:pointer"' : '';
         return '<div class="lgx-pc ' + cls[i] + '" style="min-height:' + (pos[i]===1?150:pos[i]===2?120:102) + 'px"' + ulink + '><div class="n">' + pos[i] + '</div><div class="t">' + esc(u.pseudo) + '</div><div class="s">' + u.n + ' avis · ' + (u.s/u.n).toFixed(1).replace(".", ",") + '</div></div>';
       }).join("") + '</div>';
       rest = arrU.slice(3);
     }
     return h + pod + rest.map(function(u, i){
       var p = arrU.length >= 3 ? i + 4 : i + 1;
-      var ulink = (u.uid && u.uid !== S.uid) ? ' onclick="openUser('' + encodeURIComponent(u.uid) + '','' + encodeURIComponent(u.pseudo) + '')" style="cursor:pointer"' : '';
+      var ulink = (u.uid && u.uid !== S.uid) ? ' onclick="openUser(\'' + encodeURIComponent(u.uid) + '\',\'' + encodeURIComponent(u.pseudo) + '\')" style="cursor:pointer"' : '';
       return '<div class="lgx-row"><div class="lgx-rk">' + p + '</div><div class="lgx-av" style="background:' + u.col + '"' + ulink + '>' + lgIni(u.pseudo) + '</div>' +
         '<div class="lgx-meta"' + ulink + '><div class="lgx-nm">' + esc(u.pseudo) + '</div><div class="lgx-sub">Moyenne ' + (u.s/u.n).toFixed(1).replace(".", ",") + '/5</div></div>' +
         '<b>' + u.n + ' avis</b></div>';
@@ -5101,18 +5101,18 @@ function lgxSearchLeague(revList){
 
   var h = '<div class="lgx-search">' + lgi("search") +
     '<input class="lgx-in" placeholder="Rechercher un resto de la ligue…" value="' + esc(S.lgSearchQ || "") + '" oninput="S.lgSearchQ=this.value;render()">' +
-    (S.lgSearchQ ? '<button class="lgx-x" onclick="S.lgSearchQ='';render()">' + lgi("x") + '</button>' : '') +
+    (S.lgSearchQ ? '<button class="lgx-x" onclick="S.lgSearchQ=\'\';render()">' + lgi("x") + '</button>' : '') +
   '</div>';
 
   h += '<div class="pf-sort-chips" style="margin-bottom:8px">' +
     Object.keys(STYLE_CAT_MAP).map(function(k){
-      return '<button class="pf-schip' + (S.lgStyleFilt === k ? ' on' : '') + '" onclick="S.lgStyleFilt=(S.lgStyleFilt==='' + k + ''?'':'' + k + '');render()"><span class="dot-badge" style="background:' + STYLE_CAT_MAP[k].color + ';margin-right:4px"></span>' + esc(STYLE_CAT_MAP[k].label) + '</button>';
+      return '<button class="pf-schip' + (S.lgStyleFilt === k ? ' on' : '') + '" onclick="S.lgStyleFilt=(S.lgStyleFilt===\'' + k + '\'?\'\':\'' + k + '\');render()"><span class="dot-badge" style="background:' + STYLE_CAT_MAP[k].color + ';margin-right:4px"></span>' + esc(STYLE_CAT_MAP[k].label) + '</button>';
     }).join("") +
   '</div>';
 
   h += '<div class="pf-sort-chips" style="margin-bottom:14px">' +
     Object.keys(CUISINE_CAT_MAP).map(function(k){
-      return '<button class="pf-schip' + (S.lgCuiFilt === k ? ' on' : '') + '" onclick="S.lgCuiFilt=(S.lgCuiFilt==='' + k + ''?'':'' + k + '');render()">' + esc(CUISINE_CAT_MAP[k].label) + '</button>';
+      return '<button class="pf-schip' + (S.lgCuiFilt === k ? ' on' : '') + '" onclick="S.lgCuiFilt=(S.lgCuiFilt===\'' + k + '\'?\'\':\'' + k + '\');render()">' + esc(CUISINE_CAT_MAP[k].label) + '</button>';
     }).join("") +
   '</div>';
 
@@ -5141,11 +5141,11 @@ function lgxMembersView(c){
     var cnt=list.filter(function(x){return x.uid===m.uid}).length;
     var isMe=m.uid===S.uid,f=hasFriend(m.uid);
     var adm=isLeagueAdmin(c, m.uid);
-    var ulink=!isMe?' onclick="openUser(''+encodeURIComponent(m.uid)+'',''+encodeURIComponent(m.pseudo)+'')"':'';
+    var ulink=!isMe?' onclick="openUser(\''+encodeURIComponent(m.uid)+'\',\''+encodeURIComponent(m.pseudo)+'\')"':'';
     return '<div class="lgx-row"><div class="lgx-av" style="background:'+m.col+'"'+ulink+'>'+lgIni(m.pseudo)+'</div>'+
       '<div class="lgx-meta"'+ulink+'><div class="lgx-nm">'+esc(m.pseudo)+(adm?' <span class="lgx-admin-tag">(admin)</span>':'')+'</div><div class="lgx-sub">'+cnt+' avis</div></div>'+
       (isMe?'<span class="lgx-sub">Moi</span>'
-        :'<button class="lgx-btn '+(f?'':'pri')+'" onclick="'+(f?'delFriend(''+esc(m.uid)+'')':'addFriend(''+esc(m.uid)+'',''+esc(m.pseudo)+'')')+'">'+(f?'Suivi':'Suivre')+'</button>')+'</div>';
+        :'<button class="lgx-btn '+(f?'':'pri')+'" onclick="'+(f?'delFriend(\''+esc(m.uid)+'\')':'addFriend(\''+esc(m.uid)+'\',\''+esc(m.pseudo)+'\')')+'">'+(f?'Suivi':'Suivre')+'</button>')+'</div>';
   }).join("");
 }
 
@@ -5165,9 +5165,9 @@ function lgxDetail(){
     '<div class="lgx-bar">'+
       '<button class="lgx-ic" onclick="closeLeagueCard()" title="Retour">'+lgi("back")+'</button>'+
       '<div class="lgx-bar-r">'+
-        '<button class="lgx-ic" onclick="lgMenu(''+ec+'')" title="Notifications">'+lgi("bell")+(nf.enabled?'<span class="bell-dot" style="width:9px;height:9px;min-width:9px;padding:0;background:#34C759"></span>':'')+'</button>'+
-        '<button class="lgx-ic" onclick="share(''+ec+'')" title="Inviter">'+lgi("share")+'</button>'+
-        '<button class="lgx-ic" onclick="lgMenu(''+ec+'')" title="Options">'+lgi("more")+'</button>'+
+        '<button class="lgx-ic" onclick="lgMenu(\''+ec+'\')" title="Notifications">'+lgi("bell")+(nf.enabled?'<span class="bell-dot" style="width:9px;height:9px;min-width:9px;padding:0;background:#34C759"></span>':'')+'</button>'+
+        '<button class="lgx-ic" onclick="share(\''+ec+'\')" title="Inviter">'+lgi("share")+'</button>'+
+        '<button class="lgx-ic" onclick="lgMenu(\''+ec+'\')" title="Options">'+lgi("more")+'</button>'+
       '</div>'+
     '</div>'+
     '<div class="lgx-hero '+(photo?'has-photo':'')+'" style="'+lgBg(photo)+'">'+
@@ -5176,13 +5176,13 @@ function lgxDetail(){
       '<div class="lgx-hero-bot">'+
         '<div class="lgx-stats"><div><b>'+mem.length+'</b><span>'+(mem.length>1?'membres':'membre')+'</span></div><div><b>'+rev.length+'</b><span>avis</span></div></div>'+
         '<div class="lgx-hero-bot-r">'+
-          '<button class="lgx-code-chip" title="Copier le code" onclick="event.stopPropagation();lgCopy(this,''+ec+'')">'+lgi("copy")+'<span>'+ec+'</span></button>'+
-          '<button class="lgx-photo-btn" onclick="event.stopPropagation();pickLeaguePhoto(''+ec+'')">'+lgi("camera")+'<span>'+(photo?'Photo':'Ajouter photo')+'</span></button>'+
+          '<button class="lgx-code-chip" title="Copier le code" onclick="event.stopPropagation();lgCopy(this,\''+ec+'\')">'+lgi("copy")+'<span>'+ec+'</span></button>'+
+          '<button class="lgx-photo-btn" onclick="event.stopPropagation();pickLeaguePhoto(\''+ec+'\')">'+lgi("camera")+'<span>'+(photo?'Photo':'Ajouter photo')+'</span></button>'+
         '</div>'+
       '</div>'+
     '</div>'+
     '<div class="lgx-switch">'+[["feed","Fil"],["rank","Classement"],["search","Rechercher"],["members","Membres"]].map(function(t){
-      return '<button class="lgx-pill '+(S.lv===t[0]?"on":"")+'" onclick="S.lv=''+t[0]+'';render()">'+t[1]+'</button>';
+      return '<button class="lgx-pill '+(S.lv===t[0]?"on":"")+'" onclick="S.lv=\''+t[0]+'\';render()">'+t[1]+'</button>';
     }).join("")+'</div>'+
     body+'</div>';
 }
