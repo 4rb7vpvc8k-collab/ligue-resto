@@ -769,6 +769,11 @@ function getPlaceCuisineList(p) {
     if (isPrio && prio.indexOf(key) < 0) prio.push(key);
   }
 
+  var g = (typeof gmap === "function" && typeof allv === "function") ? gmap(allv())[keyOf(p)] : null;
+  if (g && Array.isArray(g.cuisines)) {
+    g.cuisines.forEach(function(k) { addVote(k, 4, true); });
+  }
+
   if (Array.isArray(p.cuisines)) {
     p.cuisines.forEach(function(k) { addVote(k, 2, true); });
   }
@@ -789,8 +794,11 @@ function getPlaceCuisineList(p) {
 
 function applyFilt(arr) {
   var f = S.filt;
+  var gAll = (typeof gmap === "function" && typeof allv === "function") ? gmap(allv()) : {};
+
   var a = (arr || []).filter(function(p) {
-    var c = p.cat || getRestoCat(p.n, p.type, p.priceLunch, p.cuisine);
+    var g = gAll[keyOf(p)];
+    var c = (g && g.cat) || p.cat || getRestoCat(p.n, p.type, p.priceLunch, p.cuisine, p.types, p.primaryType);
     var cuiList = getPlaceCuisineList(p);
     var pTypes = Array.isArray(p.types) ? p.types.map(function(x){ return String(x).toLowerCase(); }) : [];
     var matchCat = !f.cats.length || f.cats.indexOf(c) > -1;
@@ -1403,13 +1411,15 @@ function executeCatSearch(loc) {
         });
       }
 
-      // 1. D'abord injecter les restaurants déjà classés dans ce style sur Belly (y compris via les avis récents et le double style Fruits de mer)
-      if (activeCui && typeof groups === "function" && typeof allv === "function") {
+      // 1. Injecter les restaurants déjà classés sur Belly (correspondant au style et/ou à la catégorie)
+      if ((activeCui || activeCat) && typeof groups === "function" && typeof allv === "function") {
         groups(allv()).forEach(function(o) {
-          var okDist = !num(o.lat) || !num(o.lng) || dist(loc.lat, loc.lng, o.lat, o.lng) * 1000 <= Math.max(rad * 3, 15000);
+          var okDist = !num(o.lat) || !num(o.lng) || dist(loc.lat, loc.lng, o.lat, o.lng) * 1000 <= Math.max(rad * 4, 20000);
           if (!okDist) return;
           var cuiList = getPlaceCuisineList(o);
-          if (cuiList.indexOf(activeCui) > -1) {
+          var matchCui = !activeCui || cuiList.indexOf(activeCui) > -1;
+          var matchCat = !activeCat || o.cat === activeCat;
+          if (matchCui && matchCat) {
             pushUnique([{
               pid: o.pid,
               gPlaceId: o.gPlaceId,
@@ -1426,10 +1436,14 @@ function executeCatSearch(loc) {
         });
       }
 
-      // 2. Recherche Google combinée (Nearby par type + Textuelle pour attraper les fiches génériques)
+      // 2. Recherche Google combinée (en incluant la catégorie active dans la requête textuelle)
+      var catQuerySuffix = (activeCat && styleMap[activeCat] && styleMap[activeCat].label)
+        ? (" " + styleMap[activeCat].label)
+        : "";
+
       if (PlaceClass && activeCui) {
         var tasks = [];
-        if (typeof PlaceClass.searchNearby === "function" && CUISINE_TO_GOOGLE_TYPE[activeCui]) {
+        if (typeof PlaceClass.searchNearby === "function" && CUISINE_TO_GOOGLE_TYPE[activeCui] && !activeCat) {
           tasks.push(
             PlaceClass.searchNearby({
               fields: fields,
@@ -1444,9 +1458,10 @@ function executeCatSearch(loc) {
           );
         }
         if (typeof PlaceClass.searchByText === "function" && CUISINE_SEARCH_QUERIES[activeCui]) {
+          var combinedTextQuery = CUISINE_SEARCH_QUERIES[activeCui] + catQuerySuffix;
           tasks.push(
             PlaceClass.searchByText({
-              textQuery: CUISINE_SEARCH_QUERIES[activeCui],
+              textQuery: combinedTextQuery,
               fields: fields,
               locationBias: { center: { lat: loc.lat, lng: loc.lng }, radius: Math.max(rad, 3000) },
               maxResultCount: 20,
@@ -1463,6 +1478,9 @@ function executeCatSearch(loc) {
                   sc[activeCui] = 3;
                   mp.cuisines = selectFinalCuisines(sc, (mp.cuisines || []).concat([activeCui]));
                   mp.cuisine = mp.cuisines.join(",");
+                }
+                if (activeCat === "gastronomy" && (raw.priceLevel === "PRICE_LEVEL_VERY_EXPENSIVE" || raw.priceLevel === "PRICE_LEVEL_EXPENSIVE")) {
+                  mp.cat = "gastronomy";
                 }
                 return mp;
               }).filter(function(p) {
@@ -1484,6 +1502,21 @@ function executeCatSearch(loc) {
           language: "fr"
         });
         pushUnique((respF && respF.places ? respF.places : []).map(mapPlace));
+      } else if (PlaceClass && activeCat && typeof PlaceClass.searchByText === "function") {
+        var respCat = await PlaceClass.searchByText({
+          textQuery: "restaurant" + catQuerySuffix,
+          fields: fields,
+          locationBias: { center: { lat: loc.lat, lng: loc.lng }, radius: Math.max(rad, 3000) },
+          maxResultCount: 20,
+          language: "fr"
+        });
+        pushUnique((respCat && respCat.places ? respCat.places : []).map(function(raw) {
+          var mp = mapPlace(raw, false);
+          if (activeCat === "gastronomy" && (raw.priceLevel === "PRICE_LEVEL_VERY_EXPENSIVE" || raw.priceLevel === "PRICE_LEVEL_EXPENSIVE")) {
+            mp.cat = "gastronomy";
+          }
+          return mp;
+        }));
       } else if (PlaceClass && !activeCui && !activeCat) {
         var nearEat = await fetchRestaurantsAndCaterersAround(PlaceClass, fields, loc, rad, S.slabel || "");
         pushUnique(nearEat);
@@ -1496,7 +1529,7 @@ function executeCatSearch(loc) {
 
       if (S.filt.sort === "auto") S.filt.sort = "near";
       S.sr = typeof applyFilt === "function" ? applyFilt(places) : places;
-      if ((!S.sr || !S.sr.length) && Array.isArray(places) && places.length && !activeCui) {
+      if ((!S.sr || !S.sr.length) && Array.isArray(places) && places.length && !activeCui && !activeCat) {
         S.sr = places;
       }
     } catch (e) {
