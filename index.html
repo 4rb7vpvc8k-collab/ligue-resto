@@ -807,6 +807,7 @@ function applyFilt(arr) {
     var isKebabFast = isFastFoodOrKebabPlace(p.n, pTypes);
     var matchCui = !f.cuisine.length || f.cuisine.some(function(ck) {
       if (cuiList.indexOf(ck) > -1 || c === ck) return true;
+      if (Array.isArray(p.cuisines) && p.cuisines.indexOf(ck) > -1) return true;
       if (ck === "italian" && !isKebabFast && (pTypes.indexOf("italian_restaurant") > -1 || pTypes.indexOf("pizza_restaurant") > -1 || matchCuisinesInText((p.n || "") + " " + (p.cuisine || ""), false).indexOf("italian") > -1)) return true;
       return false;
     });
@@ -1318,15 +1319,15 @@ function isNonFoodAddressPlace(place) {
 
 // 3. Requête pour les catégories (inclut recherche textuelle + types Google + avis)
 var CUISINE_SEARCH_QUERIES = {
-  french: "restaurant français bistrot brasserie",
-  asian: "restaurant asiatique chinois thaï vietnamien",
-  italian: "restaurant italien pizzeria trattoria pasta",
-  japanese: "restaurant japonais sushi ramen",
-  oriental: "restaurant libanais oriental algérien marocain tunisien couscous",
-  indian: "restaurant indien",
-  veggie: "restaurant végétarien vegan",
-  mexican: "restaurant mexicain",
-  seafood: "restaurant fruits de mer huîtres poisson"
+  french: ["restaurant français", "bistrot brasserie"],
+  asian: ["restaurant asiatique", "restaurant chinois thaï vietnamien"],
+  italian: ["restaurant italien", "pizzeria trattoria osteria", "restaurant pâtes italiennes"],
+  japanese: ["restaurant japonais", "sushi ramen izakaya"],
+  oriental: ["restaurant libanais oriental", "restaurant algérien marocain tunisien couscous"],
+  indian: ["restaurant indien"],
+  veggie: ["restaurant végétarien", "restaurant vegan"],
+  mexican: ["restaurant mexicain"],
+  seafood: ["restaurant fruits de mer", "restaurant poisson huîtres"]
 };
 
 function detectCuisineKeywordInQuery(q) {
@@ -1573,43 +1574,57 @@ function executeCatSearch(loc) {
               return (r && r.places ? r.places : []).map(function(raw) { return mapPlace(raw, true); });
             }).catch(function() { return []; })
           );
-        }
-        if (typeof PlaceClass.searchByText === "function" && CUISINE_SEARCH_QUERIES[activeCui]) {
-          var combinedTextQuery = CUISINE_SEARCH_QUERIES[activeCui] + catQuerySuffix;
           tasks.push(
-            PlaceClass.searchByText({
-              textQuery: combinedTextQuery,
+            PlaceClass.searchNearby({
               fields: fields,
-              locationBias: { center: { lat: loc.lat, lng: loc.lng }, radius: Math.max(rad, 3000) },
+              locationRestriction: { center: { lat: loc.lat, lng: loc.lng }, radius: rad },
+              includedTypes: CUISINE_TO_GOOGLE_TYPE[activeCui],
+              rankPreference: "POPULARITY",
               maxResultCount: 20,
               language: "fr"
             }).then(function(r) {
-              return (r && r.places ? r.places : []).map(function(raw) {
-                var mp = mapPlace(raw, false);
-                var pTypes = (raw && raw.types ? raw.types : []).map(function(x){ return String(x).toLowerCase(); });
-                var isKebabFast = isFastFoodOrKebabPlace(mp.n, pTypes);
-                var matchesGoogleType = Array.isArray(CUISINE_TO_GOOGLE_TYPE[activeCui]) && pTypes.some(function(pt){
-                  if (activeCui === "italian" && isKebabFast && pt === "pizza_restaurant") return false;
-                  return CUISINE_TO_GOOGLE_TYPE[activeCui].indexOf(pt) > -1;
-                });
-                var matchesText = matchCuisinesInText((mp.n || "") + " " + (mp.a || ""), isKebabFast).indexOf(activeCui) > -1;
-                if (activeCui && (matchesGoogleType || matchesText) && (!mp.cuisines || mp.cuisines.indexOf(activeCui) < 0)) {
-                  var sc = {};
-                  (mp.cuisines || []).forEach(function(ck){ sc[ck] = 2; });
-                  sc[activeCui] = 3;
-                  mp.cuisines = selectFinalCuisines(sc, (mp.cuisines || []).concat([activeCui]));
-                  mp.cuisine = mp.cuisines.join(",");
-                }
-                if (activeCat === "gastronomy" && (raw.priceLevel === "PRICE_LEVEL_VERY_EXPENSIVE" || raw.priceLevel === "PRICE_LEVEL_EXPENSIVE")) {
-                  mp.cat = "gastronomy";
-                }
-                return mp;
-              }).filter(function(p) {
-                if (!num(p.lat) || !num(p.lng)) return true;
-                return dist(loc.lat, loc.lng, p.lat, p.lng) * 1000 <= Math.max(rad * 2, 6000);
-              });
+              return (r && r.places ? r.places : []).map(function(raw) { return mapPlace(raw, true); });
             }).catch(function() { return []; })
           );
+        }
+        if (typeof PlaceClass.searchByText === "function" && CUISINE_SEARCH_QUERIES[activeCui]) {
+          var cuiQueries = Array.isArray(CUISINE_SEARCH_QUERIES[activeCui])
+            ? CUISINE_SEARCH_QUERIES[activeCui]
+            : [CUISINE_SEARCH_QUERIES[activeCui]];
+          cuiQueries.forEach(function(baseQ) {
+            var combinedTextQuery = baseQ + catQuerySuffix;
+            tasks.push(
+              PlaceClass.searchByText({
+                textQuery: combinedTextQuery,
+                fields: fields,
+                locationBias: { center: { lat: loc.lat, lng: loc.lng }, radius: rad },
+                rankPreference: "DISTANCE",
+                maxResultCount: 20,
+                language: "fr"
+              }).then(function(r) {
+                return (r && r.places ? r.places : []).map(function(raw) {
+                  var mp = mapPlace(raw, false);
+                  var pTypes = (raw && raw.types ? raw.types : []).map(function(x){ return String(x).toLowerCase(); });
+                  var isKebabFast = isFastFoodOrKebabPlace(mp.n, pTypes);
+                  var isValidItalianCandidate = !(activeCui === "italian" && isKebabFast && pTypes.indexOf("italian_restaurant") < 0);
+                  if (activeCui && isValidItalianCandidate && (!mp.cuisines || mp.cuisines.indexOf(activeCui) < 0)) {
+                    var sc = {};
+                    (mp.cuisines || []).forEach(function(ck){ sc[ck] = 2; });
+                    sc[activeCui] = 3;
+                    mp.cuisines = selectFinalCuisines(sc, (mp.cuisines || []).concat([activeCui]));
+                    mp.cuisine = mp.cuisines.join(",");
+                  }
+                  if (activeCat === "gastronomy" && (raw.priceLevel === "PRICE_LEVEL_VERY_EXPENSIVE" || raw.priceLevel === "PRICE_LEVEL_EXPENSIVE")) {
+                    mp.cat = "gastronomy";
+                  }
+                  return mp;
+                }).filter(function(p) {
+                  if (!num(p.lat) || !num(p.lng)) return true;
+                  return dist(loc.lat, loc.lng, p.lat, p.lng) * 1000 <= Math.max(rad * 1.5, 4500);
+                });
+              }).catch(function() { return []; })
+            );
+          });
         }
         var results = await Promise.all(tasks);
         results.forEach(pushUnique);
@@ -3003,7 +3018,16 @@ function tapIndex(i){
 }
 
 function getLoc(){if(!navigator.geolocation){S.locDenied=true;render();return}
-navigator.geolocation.getCurrentPosition(function(p){S.loc={lat:p.coords.latitude,lng:p.coords.longitude};if(S.sr)S.sr=sortP(S.sr);render()},function(){S.locDenied=true;render()},{timeout:10000,maximumAge:300000})}
+navigator.geolocation.getCurrentPosition(function(p){
+  S.loc={lat:p.coords.latitude,lng:p.coords.longitude};
+  var hasActiveCatOrCui = S.filt && ((S.filt.cats && S.filt.cats.length > 0) || (S.filt.cuisine && S.filt.cuisine.length > 0));
+  if(hasActiveCatOrCui && !(S.sq || "").trim()){
+    executeCatSearch(S.loc);
+    return;
+  }
+  if(S.sr)S.sr=sortP(S.sr);
+  render();
+},function(){S.locDenied=true;render()},{timeout:10000,maximumAge:300000})}
 function locCard(){if(S.loc)return '';if(S.locDenied)return '<div class="sub">📍 Position refusée.</div>';
 return '<div class="card strict"><div class="sub">📍 Autorise ta position pour voir les restos proches.</div><button class="btn" onclick="getLoc()">Activer ma position</button></div>'}
 
