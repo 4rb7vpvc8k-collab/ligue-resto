@@ -713,7 +713,7 @@ var STYLE_CAT_MAP={
   trad_low:{label:"Traditionnel petit budget",color:"#93C5FD"},
   trad_high:{label:"Traditionnel grand budget",color:"#1E3A8A"},
   bistro:{label:"Bistronomie",color:"#7C3AED"},
-  gastronomy:{label:"Haute gastronomie",color:"#CA8A04"}
+  gastronomy:{label:"Haute gastronomie",color:"#14532D"}
 };
 
 var CUISINE_CAT_MAP={
@@ -802,9 +802,10 @@ function applyFilt(arr) {
     var cuiList = getPlaceCuisineList(p);
     var pTypes = Array.isArray(p.types) ? p.types.map(function(x){ return String(x).toLowerCase(); }) : [];
     var matchCat = !f.cats.length || f.cats.indexOf(c) > -1;
+    var isKebabFast = isFastFoodOrKebabPlace(p.n, pTypes);
     var matchCui = !f.cuisine.length || f.cuisine.some(function(ck) {
       if (cuiList.indexOf(ck) > -1 || c === ck) return true;
-      if (ck === "italian" && (pTypes.indexOf("italian_restaurant") > -1 || pTypes.indexOf("pizza_restaurant") > -1 || matchCuisinesInText((p.n || "") + " " + (p.cuisine || "")).indexOf("italian") > -1)) return true;
+      if (ck === "italian" && !isKebabFast && (pTypes.indexOf("italian_restaurant") > -1 || pTypes.indexOf("pizza_restaurant") > -1 || matchCuisinesInText((p.n || "") + " " + (p.cuisine || ""), false).indexOf("italian") > -1)) return true;
       return false;
     });
     return matchCat && matchCui;
@@ -983,10 +984,18 @@ function searchCat(catKey) {
 }
 
 function applyFilters() {
+  var fltInp = document.getElementById("flt-sq");
+  if (fltInp) {
+    S.sq = fltInp.value.trim();
+    var mainInp = document.getElementById("sq");
+    if (mainInp) mainInp.value = S.sq;
+  }
   if (typeof closeSheet === "function") closeSheet();
   if (typeof S === "undefined" || !S.filt) return;
 
-  if ((S.smode === "city" || S.smode === "postcode") && Array.isArray(S.areaPool)) {
+  var q = (S.sq || "").trim();
+
+  if ((S.smode === "city" || S.smode === "postcode") && Array.isArray(S.areaPool) && strip(q) === strip(S.slabel)) {
     S.sr = applyFilt(S.areaPool.slice());
     if (typeof upRes === "function") upRes();
     if (S.tab === "map" && typeof drawMarkers === "function") {
@@ -996,9 +1005,6 @@ function applyFilters() {
     return;
   }
 
-  var inputEl = document.getElementById("sq");
-  var q = (inputEl ? inputEl.value : S.sq || "").trim();
-
   if (!q && ((S.filt.cats && S.filt.cats.length) || (S.filt.cuisine && S.filt.cuisine.length))) {
     if (S.filt.sort === "auto") S.filt.sort = "near";
     S.tab = "map";
@@ -1006,7 +1012,7 @@ function applyFilters() {
     return;
   }
 
-  if (typeof doSearch === "function") doSearch();
+  if (typeof doSearch === "function") doSearch(true);
 }
 
   
@@ -1071,12 +1077,26 @@ function selectFinalCuisines(scores, priorityList) {
   return res;
 }
 
-function matchCuisinesInText(text) {
+function isFastFoodOrKebabPlace(name, types) {
+  var n = (name || "").toLowerCase();
+  var t = Array.isArray(types) ? types.map(function(x){ return String(x).toLowerCase(); }) : [];
+  var hasKebabOrBurgerType = t.some(function(x){
+    return ["kebab_shop", "hamburger_restaurant", "sandwich_shop", "fast_food_restaurant"].indexOf(x) > -1;
+  });
+  var hasKebabOrSnackName = /\b(kebab|kebap|doner|döner|tacos|o'tacos|otacos|burger|smash|sandwich|panini|snack|friterie|chicken|fried|wrap|grecs?|grec)\b/.test(n);
+  return hasKebabOrBurgerType || hasKebabOrSnackName;
+}
+
+function matchCuisinesInText(text, isKebabOrFast) {
   var haystack = (text || "").toLowerCase();
   var found = [];
   function add(k) { if (found.indexOf(k) < 0) found.push(k); }
 
-  if (/pizza|trattoria|pizzeria|pasta|osteria|focaccia|italien|italienne|risotto|tiramisu|burrata|gnocchi|antipasti|linguine|tagliatelle|pâtes/.test(haystack)) {
+  var italianRegex = isKebabOrFast
+    ? /\b(trattoria|osteria|italien|italienne|risotto|tiramisu|gnocchi|antipasti|linguine|tagliatelle|lasagnes?)\b/
+    : /\b(pizza|pizzas|trattoria|pizzeria|pasta|osteria|focaccia|italien|italienne|risotto|tiramisu|burrata|gnocchi|antipasti|linguine|tagliatelle|pâtes)\b/;
+
+  if (italianRegex.test(haystack)) {
     add("italian");
   }
   if (/sushi|ramen|izakaya|yakitori|gyoza|bento|donburi|udon|teriyaki|japonais|japonaise|sashimi|maki/.test(haystack)) {
@@ -1111,14 +1131,17 @@ function detectCuisinesFromPlace(name, types, cuisineTag, reviews) {
   var n = (name || "").toLowerCase();
   var c = (cuisineTag || "").toLowerCase();
   var t = Array.isArray(types) ? types.map(function(x) { return String(x).toLowerCase(); }) : [];
+  var isKebabOrFast = isFastFoodOrKebabPlace(name, t);
 
   var baseFound = [];
   function addBase(k) { if (baseFound.indexOf(k) < 0) baseFound.push(k); }
 
-  if (c.indexOf("ital") > -1 || t.indexOf("italian_restaurant") > -1 || t.indexOf("pizza_restaurant") > -1) addBase("italian");
+  var hasTrueItalianIdentity = c.indexOf("ital") > -1 || t.indexOf("italian_restaurant") > -1 || (!isKebabOrFast && t.indexOf("pizza_restaurant") > -1);
+  if (hasTrueItalianIdentity) addBase("italian");
+
   if (c.indexOf("jap") > -1 || t.indexOf("japanese_restaurant") > -1 || t.indexOf("sushi_restaurant") > -1 || t.indexOf("ramen_restaurant") > -1) addBase("japanese");
   if (c.indexOf("asiat") > -1 || t.indexOf("chinese_restaurant") > -1 || t.indexOf("thai_restaurant") > -1 || t.indexOf("vietnamese_restaurant") > -1 || t.indexOf("korean_restaurant") > -1 || t.indexOf("asian_restaurant") > -1) addBase("asian");
-  if (c.indexOf("orient") > -1 || t.indexOf("middle_eastern_restaurant") > -1 || t.indexOf("mediterranean_restaurant") > -1 || t.indexOf("lebanese_restaurant") > -1 || t.indexOf("turkish_restaurant") > -1) addBase("oriental");
+  if (c.indexOf("orient") > -1 || t.indexOf("middle_eastern_restaurant") > -1 || t.indexOf("mediterranean_restaurant") > -1 || t.indexOf("lebanese_restaurant") > -1 || t.indexOf("turkish_restaurant") > -1 || t.indexOf("kebab_shop") > -1) addBase("oriental");
   if (c.indexOf("indi") > -1 || t.indexOf("indian_restaurant") > -1) addBase("indian");
   if (c.indexOf("veggie") > -1 || c.indexOf("veg") > -1 || t.indexOf("vegan_restaurant") > -1 || t.indexOf("vegetarian_restaurant") > -1) addBase("veggie");
   if (c.indexOf("mexic") > -1 || t.indexOf("mexican_restaurant") > -1) addBase("mexican");
@@ -1129,7 +1152,7 @@ function detectCuisinesFromPlace(name, types, cuisineTag, reviews) {
     addBase("veggie");
   }
 
-  matchCuisinesInText(n).forEach(addBase);
+  matchCuisinesInText(n, isKebabOrFast).forEach(addBase);
 
   var revCounts = {};
   if (Array.isArray(reviews)) {
@@ -1138,7 +1161,7 @@ function detectCuisinesFromPlace(name, types, cuisineTag, reviews) {
       var txt = typeof r === "string"
         ? r
         : ((r.text && typeof r.text === "object" ? r.text.text : (r.text || (r.originalText && r.originalText.text) || r.originalText || "")) || "");
-      matchCuisinesInText(txt).forEach(function(k) {
+      matchCuisinesInText(txt, isKebabOrFast).forEach(function(k) {
         revCounts[k] = (revCounts[k] || 0) + 1;
       });
     });
@@ -1153,6 +1176,10 @@ function detectCuisinesFromPlace(name, types, cuisineTag, reviews) {
       scores[k] = (scores[k] || 0) + revCounts[k];
     }
   });
+
+  if (isKebabOrFast && !hasTrueItalianIdentity) {
+    delete scores.italian;
+  }
 
   var isMeatHeavy = /grill|grillade|steak|steakhouse|viande|boucherie|barbecue|bbq|rotisserie|rôtisserie|burger|kebab|kebap|poulet|charcuterie|entrecôte|entrecote|côte\s+de\s+bœuf|cote\s+de\s+boeuf/.test(n) ||
     t.some(function(x) { return ["steak_house", "barbecue_restaurant", "hamburger_restaurant", "kebab_shop"].indexOf(x) > -1; });
@@ -1470,8 +1497,12 @@ function executeCatSearch(loc) {
               return (r && r.places ? r.places : []).map(function(raw) {
                 var mp = mapPlace(raw, false);
                 var pTypes = (raw && raw.types ? raw.types : []).map(function(x){ return String(x).toLowerCase(); });
-                var matchesGoogleType = Array.isArray(CUISINE_TO_GOOGLE_TYPE[activeCui]) && pTypes.some(function(pt){ return CUISINE_TO_GOOGLE_TYPE[activeCui].indexOf(pt) > -1; });
-                var matchesText = matchCuisinesInText((mp.n || "") + " " + (mp.a || "")).indexOf(activeCui) > -1;
+                var isKebabFast = isFastFoodOrKebabPlace(mp.n, pTypes);
+                var matchesGoogleType = Array.isArray(CUISINE_TO_GOOGLE_TYPE[activeCui]) && pTypes.some(function(pt){
+                  if (activeCui === "italian" && isKebabFast && pt === "pizza_restaurant") return false;
+                  return CUISINE_TO_GOOGLE_TYPE[activeCui].indexOf(pt) > -1;
+                });
+                var matchesText = matchCuisinesInText((mp.n || "") + " " + (mp.a || ""), isKebabFast).indexOf(activeCui) > -1;
                 if (activeCui && (matchesGoogleType || matchesText) && (!mp.cuisines || mp.cuisines.indexOf(activeCui) < 0)) {
                   var sc = {};
                   (mp.cuisines || []).forEach(function(ck){ sc[ck] = 2; });
@@ -2665,21 +2696,21 @@ function fetchGooglePlaceDetails(p){
   });
 }
 
-function doSearch(){
+function doSearch(keepFilters){
   var i = document.getElementById("sq"), q = i ? i.value.trim() : S.sq;
   S.sq = q;
 
-  // Si l'utilisateur tape directement un style (ex: "italien"), basculer sur la recherche de style autour de lui
+  // Si l'utilisateur tape directement un style (ex: "italien") sans passer par les filtres
   var detectedCui = detectCuisineKeywordInQuery(q);
-  if (detectedCui) {
+  if (detectedCui && !keepFilters) {
     S.filt.cuisine = [detectedCui];
     if (S.filt.sort === "auto") S.filt.sort = "near";
     executeCatSearch(S.loc || S.home || { lat: 48.8566, lng: 2.3522 });
     return;
   }
 
-  // Si recherche textuelle directe d'un restaurant, réinitialiser le filtre de cuisine précédent pour ne pas masquer le resto cherché
-  if (q && S.filt && S.filt.cuisine && S.filt.cuisine.length) {
+  // Si recherche textuelle directe hors modale Filtres, réinitialiser le filtre de cuisine précédent
+  if (q && !keepFilters && S.filt && S.filt.cuisine && S.filt.cuisine.length) {
     S.filt.cuisine = [];
   }
 
@@ -5590,13 +5621,30 @@ function upRes(){
 
 function openFilters(){
   var f=S.filt;
+  var qVal=S.sq||S.slabel||"";
   document.getElementById("sheet").innerHTML='<div class="ov" onclick="closeSheet()"><div class="ovb mp-sheet" onclick="event.stopPropagation()" style="max-height:82vh;overflow:auto">'+
     '<h3 class="mp-sh-t">Filtres</h3>'+
+    '<div class="mp-sh-l"><span>Recherche (nom ou adresse)</span></div>'+
+    '<div class="mp-search" style="margin-bottom:12px">'+mpi("search")+
+      '<input id="flt-sq" placeholder="Restaurant, adresse, ville…" value="'+esc(qVal)+'" oninput="S.sq=this.value;var m=document.getElementById(\'sq\');if(m)m.value=this.value;">'+
+      (qVal?'<button type="button" class="mp-x" onclick="clearFilterSearch()">'+mpi("x")+'</button>':'')+
+    '</div>'+
     '<div class="mp-sh-l"><span>Rayon de recherche</span><b id="radv">'+fmtR(f.rad)+'</b></div>'+
     '<input type="range" min="500" max="10000" step="500" value="'+f.rad+'" oninput="S.filt.rad=+this.value;document.getElementById(\'radv\').textContent=fmtR(+this.value)">'+
     '<div id="fc">'+catChips()+'</div>'+
     '<div class="mp-sh-l"><span>Classement</span></div><div class="chips" style="margin:0" id="fs">'+sortChips()+'</div>'+
     '<button class="mp-cta" onclick="applyFilters()">Appliquer</button><button class="back" style="display:block;margin:10px auto 0" onclick="resetFilters()">Réinitialiser</button></div></div>';
+}
+
+function clearFilterSearch(){
+  S.sq="";
+  S.slabel="";
+  S.smode="poi";
+  S.sc=null;
+  S.areaPool=null;
+  var mainInp=document.getElementById("sq");
+  if(mainInp)mainInp.value="";
+  openFilters();
 }
 
 function closeMapInfo(){
