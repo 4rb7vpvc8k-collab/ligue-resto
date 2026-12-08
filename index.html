@@ -435,9 +435,10 @@ body.dark-mode .pf-set input.pf-in{border:0;background:rgba(127,127,127,.2);colo
 .mp{padding:6px 0 24px}
 .mp-svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 .mp-bar{display:flex;gap:8px;align-items:center;margin:6px 0 12px;width:100%;max-width:100%;box-sizing:border-box}
-.mp-search{flex:1 1 auto;display:flex;align-items:center;gap:8px;background:rgba(127,127,127,.15);border-radius:18px;padding:0 12px;height:48px;min-width:0;overflow:hidden}
-.mp-search input#sq{flex:1 1 auto;min-width:0;width:100%;border:0;background:transparent;margin:0;padding:0;font-size:15px;outline:none;color:inherit;border-radius:0;text-overflow:ellipsis}
-body.dark-mode .mp-search input#sq{border:0;background:transparent}
+.mp-search{flex:1 1 auto;display:flex;align-items:center;gap:8px;background:rgba(127,127,127,.15);border-radius:18px;padding:0 14px;height:48px;width:100%;min-width:0;box-sizing:border-box;overflow:hidden}
+.mp-search svg{flex-shrink:0;opacity:.6}
+.mp-search input,.mp-search input#sq,.mp-search input#flt-sq{flex:1 1 auto;min-width:0;width:100%;height:100%;border:0 !important;background:transparent !important;margin:0 !important;padding:0 !important;font-size:15px;line-height:normal;outline:none;color:inherit;border-radius:0 !important;box-shadow:none !important;text-overflow:ellipsis}
+body.dark-mode .mp-search input,body.dark-mode .mp-search input#sq,body.dark-mode .mp-search input#flt-sq{border:0 !important;background:transparent !important}
 .mp-x{border:0;background:none;color:inherit;opacity:.55;padding:4px;display:inline-flex;cursor:pointer}
 .mp-ic{position:relative;width:52px;height:52px;border-radius:20px;border:0;background:rgba(127,127,127,.15);color:inherit;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
 .mp-ic:active{transform:scale(.94)}
@@ -1001,7 +1002,9 @@ function applyFilters() {
 
   var q = (S.sq || "").trim();
 
-  if ((S.smode === "city" || S.smode === "postcode") && Array.isArray(S.areaPool) && strip(q) === strip(S.slabel)) {
+  var hasFilter = (S.filt.cats && S.filt.cats.length > 0) || (S.filt.cuisine && S.filt.cuisine.length > 0);
+
+  if ((S.smode === "city" || S.smode === "postcode") && Array.isArray(S.areaPool) && strip(q) === strip(S.slabel) && !hasFilter) {
     S.sr = applyFilt(S.areaPool.slice());
     if (typeof upRes === "function") upRes();
     if (S.tab === "map" && typeof drawMarkers === "function") {
@@ -1011,7 +1014,7 @@ function applyFilters() {
     return;
   }
 
-  if (!q && ((S.filt.cats && S.filt.cats.length) || (S.filt.cuisine && S.filt.cuisine.length))) {
+  if (!q && hasFilter) {
     if (S.filt.sort === "auto") S.filt.sort = "near";
     S.tab = "map";
     executeCatSearch(S.loc || S.home || { lat: 48.8566, lng: 2.3522 });
@@ -1355,7 +1358,19 @@ function detectCuisineKeywordInQuery(q) {
 
 async function fetchRestaurantsAndCaterersAround(PlaceClass, fields, centerLoc, rad, labelText) {
   var tasks = [];
-  if (typeof PlaceClass.searchNearby === "function") {
+  var activeCats = (S.filt && Array.isArray(S.filt.cats)) ? S.filt.cats : [];
+  var activeCuis = (S.filt && Array.isArray(S.filt.cuisine)) ? S.filt.cuisine : [];
+  var locLabel = labelText || "";
+
+  var catQueriesByKey = {
+    fast: ["fast food burger kebab tacos"],
+    trad_low: ["restaurant pas cher", "bouillon restaurant", "crêperie cantine", "bistrot abordable"],
+    trad_high: ["restaurant traditionnel", "brasserie restaurant", "restaurant français"],
+    bistro: ["bistrot bistronomique", "restaurant bistronomie", "cave à manger"],
+    gastronomy: ["restaurant gastronomique", "restaurant étoilé", "haute gastronomie", "fine dining"]
+  };
+
+  if (typeof PlaceClass.searchNearby === "function" && !activeCats.length && !activeCuis.length) {
     tasks.push(
       PlaceClass.searchNearby({
         fields: fields,
@@ -1371,39 +1386,83 @@ async function fetchRestaurantsAndCaterersAround(PlaceClass, fields, centerLoc, 
       }).catch(function() { return []; })
     );
   }
+
   if (typeof PlaceClass.searchByText === "function") {
-    var locLabel = labelText || "";
-    tasks.push(
-      PlaceClass.searchByText({
-        textQuery: locLabel ? ("restaurant près de " + locLabel) : "restaurant",
-        fields: fields,
-        locationBias: { center: { lat: centerLoc.lat, lng: centerLoc.lng }, radius: rad },
-        maxResultCount: 20,
-        language: "fr"
-      }).then(function(r) {
-        return (r && r.places ? r.places : []).map(mapNewPlaceToBelly).filter(function(p) {
-          if (isNonFoodAddressPlace(p) || isExcludedBarOrStore(p)) return false;
-          if (!num(p.lat) || !num(p.lng)) return true;
-          return dist(centerLoc.lat, centerLoc.lng, p.lat, p.lng) * 1000 <= rad;
+    var queries = [];
+    if (activeCats.length || activeCuis.length) {
+      var cuiPrefix = activeCuis.length
+        ? activeCuis.map(function(ck) { return (CUISINE_CAT_MAP[ck] && CUISINE_CAT_MAP[ck].label) || ""; }).join(" ")
+        : "";
+      if (activeCats.length) {
+        activeCats.forEach(function(catKey) {
+          var subQ = catQueriesByKey[catKey] || ["restaurant"];
+          subQ.forEach(function(sq) {
+            var fullQ = (cuiPrefix ? (sq + " " + cuiPrefix) : sq) + (locLabel ? (" près de " + locLabel) : "");
+            queries.push({ q: fullQ, forcedCat: catKey });
+          });
         });
-      }).catch(function() { return []; })
-    );
-    tasks.push(
-      PlaceClass.searchByText({
-        textQuery: locLabel ? ("traiteur près de " + locLabel) : "traiteur",
-        fields: fields,
-        locationBias: { center: { lat: centerLoc.lat, lng: centerLoc.lng }, radius: rad },
-        maxResultCount: 15,
-        language: "fr"
-      }).then(function(r) {
-        return (r && r.places ? r.places : []).map(mapNewPlaceToBelly).filter(function(p) {
-          if (isNonFoodAddressPlace(p) || isExcludedBarOrStore(p)) return false;
-          if (!num(p.lat) || !num(p.lng)) return true;
-          return dist(centerLoc.lat, centerLoc.lng, p.lat, p.lng) * 1000 <= rad;
-        });
-      }).catch(function() { return []; })
-    );
+      } else {
+        var fullCuiQ = "restaurant " + cuiPrefix + (locLabel ? (" près de " + locLabel) : "");
+        queries.push({ q: fullCuiQ, forcedCat: "" });
+      }
+    } else {
+      queries.push({ q: locLabel ? ("restaurant près de " + locLabel) : "restaurant", forcedCat: "" });
+      queries.push({ q: locLabel ? ("traiteur près de " + locLabel) : "traiteur", forcedCat: "" });
+    }
+
+    queries.forEach(function(itemQ) {
+      tasks.push(
+        PlaceClass.searchByText({
+          textQuery: itemQ.q,
+          fields: fields,
+          locationBias: { center: { lat: centerLoc.lat, lng: centerLoc.lng }, radius: rad },
+          maxResultCount: 20,
+          language: "fr"
+        }).then(function(r) {
+          return (r && r.places ? r.places : []).map(function(raw) {
+            var mp = mapNewPlaceToBelly(raw);
+            if (!mp) return null;
+            if (itemQ.forcedCat === "gastronomy") {
+              if (raw.priceLevel === "PRICE_LEVEL_VERY_EXPENSIVE" || raw.priceLevel === "PRICE_LEVEL_EXPENSIVE" || mp.cat === "gastronomy" || mp.cat === "trad_high") {
+                mp.cat = "gastronomy";
+              }
+            } else if (itemQ.forcedCat === "trad_low") {
+              if (mp.cat !== "fast" && mp.cat !== "gastronomy" && raw.priceLevel !== "PRICE_LEVEL_VERY_EXPENSIVE" && raw.priceLevel !== "PRICE_LEVEL_EXPENSIVE") {
+                mp.cat = "trad_low";
+              }
+            } else if (itemQ.forcedCat === "bistro") {
+              if (mp.cat !== "fast" && mp.cat !== "gastronomy") {
+                mp.cat = "bistro";
+              }
+            }
+            if (activeCuis.length === 1) {
+              var ck = activeCuis[0];
+              if (!mp.cuisines || mp.cuisines.indexOf(ck) < 0) {
+                mp.cuisines = (mp.cuisines || []).concat([ck]);
+                mp.cuisine = mp.cuisines.join(",");
+              }
+            }
+            return mp;
+          }).filter(function(p) {
+            if (!p || isNonFoodAddressPlace(p) || isExcludedBarOrStore(p)) return false;
+            if (!num(p.lat) || !num(p.lng)) return true;
+            return dist(centerLoc.lat, centerLoc.lng, p.lat, p.lng) * 1000 <= Math.max(rad * 1.4, 2500);
+          });
+        }).catch(function() { return []; })
+      );
+    });
   }
+
+  groups(allv()).forEach(function(o) {
+    if (num(o.lat) && num(o.lng) && dist(centerLoc.lat, centerLoc.lng, o.lat, o.lng) * 1000 <= rad) {
+      var cuiList = getPlaceCuisineList(o);
+      tasks.push(Promise.resolve([{
+        pid: o.pid, gPlaceId: o.gPlaceId, n: o.n, a: o.a, lat: o.lat, lng: o.lng,
+        cat: o.cat, cuisines: cuiList, cuisine: cuiList.join(","), gPhoto: o.gPhoto || ""
+      }]));
+    }
+  });
+
   var lists = await Promise.all(tasks);
   var seen = {};
   var merged = [];
@@ -2521,6 +2580,11 @@ function searchPlaces(q){
             S.slabel = geoCp.label;
             S.sc = { lat: geoCp.lat, lng: geoCp.lng };
             S.mapC = { lat: geoCp.lat, lng: geoCp.lng };
+            if ((S.filt && S.filt.cats && S.filt.cats.length) || (S.filt && S.filt.cuisine && S.filt.cuisine.length)) {
+              var cpFiltered = await fetchRestaurantsAndCaterersAround(PlaceClass, fields, { lat: geoCp.lat, lng: geoCp.lng }, Math.max(rad, 4000), cp + " France");
+              resolve(mergeCommunity(cpFiltered));
+              return;
+            }
             var cpPool = [];
             var cpSeen = {};
             var cpQueries = ["restaurant " + cp + ", France", "pizzeria bistrot restaurant " + cp + ", France", "meilleurs restaurants " + cp + ", France"];
@@ -2670,6 +2734,11 @@ function searchPlaces(q){
             S.slabel = cityName;
             S.sc = cityLoc;
             S.mapC = cityLoc;
+            if ((S.filt && S.filt.cats && S.filt.cats.length) || (S.filt && S.filt.cuisine && S.filt.cuisine.length)) {
+              var cityFiltered = await fetchRestaurantsAndCaterersAround(PlaceClass, fields, cityLoc, Math.max(rad, 8000), cityName + ", France");
+              resolve(mergeCommunity(cityFiltered));
+              return;
+            }
             var cityPool = [];
             var citySeen = {};
             var cityQueries = ["meilleurs restaurants " + cityName + ", France", "restaurant " + cityName + ", France", "bistrot restaurant " + cityName + ", France"];
