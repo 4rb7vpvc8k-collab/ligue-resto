@@ -736,7 +736,7 @@ function mapNewPlaceToBelly(r) {
   var addr = r.formattedAddress || "";
   var types = r.types || [];
   var pType = r.primaryType || "";
-  var cat = priceLevelNewToCat(n, types, r.priceLevel, pType);
+  var cat = priceLevelNewToCat(n, types, r.priceLevel, pType, r.reviews);
   var cuisines = detectCuisinesFromPlace(n, types, "", r.reviews || []);
   var cuisine = cuisines.join(",");
   var gPhoto = (r.photos && r.photos.length && r.photos[0].getURI) ? r.photos[0].getURI({ maxWidth: 600 }) : "";
@@ -836,8 +836,10 @@ function getRestoColor(p){
   return (STYLE_CAT_MAP[sk]||STYLE_CAT_MAP.trad_low).color;
 }
 
-function getRestoCat(name, type, priceLunch, cuisineTag, types, primaryType) {
+function getRestoCat(name, type, priceLunch, cuisineTag, types, primaryType, reviewsText) {
   var n = (name || "").toLowerCase();
+  var rev = (reviewsText || "").toLowerCase();
+  var full = n + " " + rev;
   var t = Array.isArray(types) ? types.map(function(x) { return String(x).toLowerCase(); }) : [];
   if (primaryType) t.unshift(String(primaryType).toLowerCase());
   if (type) t.push(String(type).toLowerCase());
@@ -858,31 +860,65 @@ function getRestoCat(name, type, priceLunch, cuisineTag, types, primaryType) {
   var isFastBrand = /mcdonald|mcdo|burger king|kfc|quick|subway|domino|pizza hut|o'tacos|otacos|kebab|kebap|five guys|popeyes|tacos|snack|boulangerie|smash|burger|friterie|chicken|fried|wrap|bagel|panini|doner|döner|poké|poke|street food|street-food|sandwicherie|croque|hot dog|hot-dog|waffle|gaufre/.test(n);
 
   if (isFastType || isFastBrand || type === "fast_food") return "fast";
-  if (t.indexOf("fine_dining_restaurant") > -1 || /gastrono|michelin|palace|etoile|étoile|prestige/.test(n)) return "gastronomy";
-  if (t.indexOf("bistro") > -1 || /bistro|comptoir|brasserie/.test(n)) return "bistro";
-  if (priceLunch && priceLunch > 25) return "trad_high";
-  if (/gastronomique|chic|chateau|château|grand |maison |table |auberge/.test(n)) return "trad_high";
+
+  // Haute gastronomie : étoilé, palace, menu dégustation, cuisine d'auteur / prestige
+  var isHauteGastro =
+    t.indexOf("fine_dining_restaurant") > -1 ||
+    /\b(gastronomique|haute gastronomie|étoilé|etoile|michelin|palace|menu dégustation|menu degustation|sommelier|cuisine d'auteur|cuisine d’auteur|table étoilée|grand restaurant|maison étoilée)\b/.test(full);
+  if (isHauteGastro) return "gastronomy";
+
+  // Bistronomie : produits frais / de saison, carte courte, fait maison, néo-bistrot, cave à manger
+  var bistroScore = 0;
+  if (t.indexOf("bistro") > -1 || /\b(bistronomie|bistronomique|néo-bistrot|neo-bistrot|bistrot moderne|cave à manger|cave a manger|comptoir)\b/.test(n)) bistroScore += 2;
+  if (/\b(produits frais|cuisine de marché|cuisine de marche|de saison|carte courte|ardoise|fait maison|cuisine créative|cuisine creative|accords mets|vin nature|vins nature|chef)\b/.test(full)) bistroScore += 1;
+  if (bistroScore >= 2) return "bistro";
+
+  // Traditionnel petit budget (<= 24€ au menu midi) vs grand budget (> 24€)
+  if (typeof priceLunch === "number" && isFinite(priceLunch)) {
+    return priceLunch <= 24 ? "trad_low" : "trad_high";
+  }
+
+  var midiMatch = full.match(/(?:menu|formule|midi|déjeuner|dejeuner)[^\d]{0,18}(\d{1,3})\s*(?:€|euros?)/);
+  if (midiMatch) {
+    var parsedMidi = parseInt(midiMatch[1], 10);
+    if (parsedMidi > 0 && parsedMidi < 200) {
+      return parsedMidi <= 24 ? "trad_low" : "trad_high";
+    }
+  }
+
+  if (/\b(bouillon|crêperie|creperie|cantine|ouvrier|routier|petit prix|pas cher|abordable)\b/.test(full)) {
+    return "trad_low";
+  }
+  if (/\b(grande brasserie|institution|maison bourgeoise|table bourgeoise|château|chateau|chic|haut de gamme|addition salée)\b/.test(full)) {
+    return "trad_high";
+  }
+
   return "trad_low";
 }
 
-function priceLevelNewToCat(name, types, priceLevel, primaryType) {
+function priceLevelNewToCat(name, types, priceLevel, primaryType, reviews) {
   var t = Array.isArray(types) ? types.map(function(x) { return String(x).toLowerCase(); }) : [];
   if (primaryType) t.unshift(String(primaryType).toLowerCase());
+  var revText = Array.isArray(reviews) ? reviews.map(function(r) {
+    return typeof r === "string" ? r : ((r.text && r.text.text) || r.text || "");
+  }).join(" ") : "";
 
-  if (getRestoCat(name, "", null, "", t, primaryType) === "fast") return "fast";
+  if (getRestoCat(name, "", null, "", t, primaryType, revText) === "fast") return "fast";
   if (t.indexOf("fine_dining_restaurant") > -1 || priceLevel === "PRICE_LEVEL_VERY_EXPENSIVE" || priceLevel === 4) {
     return "gastronomy";
   }
+
+  var semanticCat = getRestoCat(name, "restaurant", null, "", t, primaryType, revText);
+  if (semanticCat === "gastronomy" || semanticCat === "bistro") {
+    return semanticCat;
+  }
+
   if (priceLevel === "PRICE_LEVEL_EXPENSIVE" || priceLevel === 3) return "trad_high";
-  if (priceLevel === "PRICE_LEVEL_INEXPENSIVE" || priceLevel === "PRICE_LEVEL_FREE" || priceLevel === 1) return "fast";
-  return getRestoCat(
-    name,
-    "restaurant",
-    (priceLevel === "PRICE_LEVEL_MODERATE" || priceLevel === 2) ? 20 : null,
-    "",
-    t,
-    primaryType
-  );
+  if (priceLevel === "PRICE_LEVEL_INEXPENSIVE" || priceLevel === "PRICE_LEVEL_FREE" || priceLevel === 1) return "trad_low";
+  if (priceLevel === "PRICE_LEVEL_MODERATE" || priceLevel === 2) {
+    return getRestoCat(name, "restaurant", 22, "", t, primaryType, revText);
+  }
+  return semanticCat;
 }
 
 var CUISINE_TO_GOOGLE_TYPE = {
@@ -938,6 +974,16 @@ function searchCat(catKey) {
 function applyFilters() {
   if (typeof closeSheet === "function") closeSheet();
   if (typeof S === "undefined" || !S.filt) return;
+
+  if ((S.smode === "city" || S.smode === "postcode") && Array.isArray(S.areaPool)) {
+    S.sr = applyFilt(S.areaPool.slice());
+    if (typeof upRes === "function") upRes();
+    if (S.tab === "map" && typeof drawMarkers === "function") {
+      drawMarkers();
+      if (typeof fitResults === "function") fitResults();
+    }
+    return;
+  }
 
   var inputEl = document.getElementById("sq");
   var q = (inputEl ? inputEl.value : S.sq || "").trim();
@@ -2207,14 +2253,6 @@ function loadGoogleMaps(cb){
   gmapsPromise.then(cb).catch(function(){});
 }
 
-function priceLevelNewToCat(name, types, priceLevel){
-  if(priceLevel === "PRICE_LEVEL_VERY_EXPENSIVE" || priceLevel === 4) return "gastronomy";
-  if(priceLevel === "PRICE_LEVEL_EXPENSIVE" || priceLevel === 3) return "trad_high";
-  if(priceLevel === "PRICE_LEVEL_INEXPENSIVE" || priceLevel === 1) return "fast";
-  var t = (types || []).indexOf("meal_takeaway") > -1 ? "fast_food" : "restaurant";
-  return getRestoCat(name, t, (priceLevel === "PRICE_LEVEL_MODERATE" || priceLevel === 2) ? 20 : null, "");
-}
-
 function searchPlaces(q){
   S.mapC = null;
   S.smode = "poi";
@@ -2252,10 +2290,79 @@ function searchPlaces(q){
         if(!PlaceClass){ resolve(mergeCommunity([])); return; }
         var fields = ["id", "displayName", "location", "formattedAddress", "rating", "userRatingCount", "priceLevel", "types", "primaryType", "photos", "reviews"];
 
+        S.areaPool = null;
         if(!q || q.length === 0){
           var mapped = await fetchRestaurantsAndCaterersAround(PlaceClass, fields, center, rad, "");
           resolve(mergeCommunity(mapped));
         } else {
+          // 1. Code postal français (5 chiffres uniquement, France)
+          if (/^\d{5}$/.test(q.trim())) {
+            var cp = q.trim();
+            var geoCp = await new Promise(function(resGeo) {
+              if (!window.google || !google.maps || !google.maps.Geocoder) { resGeo(null); return; }
+              var geo = new google.maps.Geocoder();
+              geo.geocode({
+                address: cp + ", France",
+                componentRestrictions: { country: "FR", postalCode: cp }
+              }, function(res, st) {
+                if (st === "OK" && res && res[0]) {
+                  var l = res[0].geometry.location;
+                  resGeo({ lat: l.lat(), lng: l.lng(), label: res[0].formatted_address || (cp + " France") });
+                } else {
+                  resGeo(null);
+                }
+              });
+            });
+            if (!geoCp) {
+              S.smode = "postcode";
+              S.slabel = cp + " (France)";
+              resolve([]);
+              return;
+            }
+            S.smode = "postcode";
+            S.slabel = geoCp.label;
+            S.sc = { lat: geoCp.lat, lng: geoCp.lng };
+            S.mapC = { lat: geoCp.lat, lng: geoCp.lng };
+            var cpPool = [];
+            var cpSeen = {};
+            var cpQueries = ["meilleurs restaurants " + cp + ", France", "restaurant " + cp + ", France", "bistrot restaurant " + cp + ", France"];
+            var cpRes = await Promise.all(cpQueries.map(function(tq) {
+              return PlaceClass.searchByText({
+                textQuery: tq,
+                fields: fields,
+                locationBias: { center: { lat: geoCp.lat, lng: geoCp.lng }, radius: 5000 },
+                maxResultCount: 20,
+                language: "fr",
+                region: "FR"
+              }).then(function(r) { return r && r.places ? r.places : []; }).catch(function() { return []; });
+            }));
+            cpRes.forEach(function(list) {
+              list.forEach(function(raw) {
+                var p = mapNewPlaceToBelly(raw);
+                if (!p || isNonFoodAddressPlace(p) || isExcludedBarOrStore(p)) return;
+                var inCpText = (p.a || "").indexOf(cp) > -1;
+                var inCpDist = num(p.lat) && num(p.lng) && dist(geoCp.lat, geoCp.lng, p.lat, p.lng) <= 6;
+                if (!inCpText && !inCpDist) return;
+                var k = keyOf(p);
+                if (!cpSeen[k]) { cpSeen[k] = 1; cpPool.push(p); }
+              });
+            });
+            var gMapCp = gmap(allv());
+            cpPool.sort(function(a, b) {
+              var oa = gMapCp[keyOf(a)], ob = gMapCp[keyOf(b)];
+              var bA = oa && oa.c ? (oa.s / oa.c) : null, bB = ob && ob.c ? (ob.s / ob.c) : null;
+              if (bA !== null && bB !== null && bB !== bA) return bB - bA;
+              if (bA !== null && bB === null) return -1;
+              if (bA === null && bB !== null) return 1;
+              var scA = a.gRating ? ((a.gRating * (a.gCount || 0) + 4.2 * 25) / ((a.gCount || 0) + 25)) : 0;
+              var scB = b.gRating ? ((b.gRating * (b.gCount || 0) + 4.2 * 25) / ((b.gCount || 0) + 25)) : 0;
+              return scB - scA || (b.gCount || 0) - (a.gCount || 0);
+            });
+            S.areaPool = cpPool.slice(0, 30);
+            resolve(S.areaPool.slice());
+            return;
+          }
+
           // Si la recherche est une adresse (ex: "22 boulevard de belleville"), géocoder ou localiser via Places et chercher uniquement restaurants & traiteurs autour
           if (isStreetOrAddressQuery(q)) {
             var geoLoc = await new Promise(function(resGeo) {
@@ -2300,6 +2407,56 @@ function searchPlaces(q){
           });
           var rawPlaces = respT && respT.places ? respT.places : [];
           var mappedT = rawPlaces.map(mapNewPlaceToBelly);
+
+          // 2. Ville (ex: "Paris", "Lyon", "Nantes"...) -> Top 30 des mieux notés puis filtrable
+          var firstRaw = rawPlaces[0];
+          var firstTypes = firstRaw ? ((firstRaw.primaryType ? [firstRaw.primaryType] : []).concat(firstRaw.types || [])).map(function(x){ return String(x).toLowerCase(); }) : [];
+          var isCityHit = firstTypes.some(function(x) {
+            return ["locality", "sublocality", "sublocality_level_1", "administrative_area_level_2", "administrative_area_level_3", "neighborhood"].indexOf(x) > -1;
+          });
+          if (isCityHit && num(mappedT[0].lat) && num(mappedT[0].lng)) {
+            var cityLoc = { lat: mappedT[0].lat, lng: mappedT[0].lng };
+            var cityName = mappedT[0].n || q;
+            S.smode = "city";
+            S.slabel = cityName;
+            S.sc = cityLoc;
+            S.mapC = cityLoc;
+            var cityPool = [];
+            var citySeen = {};
+            var cityQueries = ["meilleurs restaurants " + cityName + ", France", "restaurant " + cityName + ", France", "bistrot restaurant " + cityName + ", France"];
+            var cityRes = await Promise.all(cityQueries.map(function(tq) {
+              return PlaceClass.searchByText({
+                textQuery: tq,
+                fields: fields,
+                locationBias: { center: { lat: cityLoc.lat, lng: cityLoc.lng }, radius: 12000 },
+                maxResultCount: 20,
+                language: "fr",
+                region: "FR"
+              }).then(function(r) { return r && r.places ? r.places : []; }).catch(function() { return []; });
+            }));
+            cityRes.forEach(function(list) {
+              list.forEach(function(raw) {
+                var p = mapNewPlaceToBelly(raw);
+                if (!p || isNonFoodAddressPlace(p) || isExcludedBarOrStore(p)) return;
+                var k = keyOf(p);
+                if (!citySeen[k]) { citySeen[k] = 1; cityPool.push(p); }
+              });
+            });
+            var gMapCity = gmap(allv());
+            cityPool.sort(function(a, b) {
+              var oa = gMapCity[keyOf(a)], ob = gMapCity[keyOf(b)];
+              var bA = oa && oa.c ? (oa.s / oa.c) : null, bB = ob && ob.c ? (ob.s / ob.c) : null;
+              if (bA !== null && bB !== null && bB !== bA) return bB - bA;
+              if (bA !== null && bB === null) return -1;
+              if (bA === null && bB !== null) return 1;
+              var scA = a.gRating ? ((a.gRating * (a.gCount || 0) + 4.2 * 25) / ((a.gCount || 0) + 25)) : 0;
+              var scB = b.gRating ? ((b.gRating * (b.gCount || 0) + 4.2 * 25) / ((b.gCount || 0) + 25)) : 0;
+              return scB - scA || (b.gCount || 0) - (a.gCount || 0);
+            });
+            S.areaPool = cityPool.slice(0, 30);
+            resolve(S.areaPool.slice());
+            return;
+          }
 
           // Si Google renvoie uniquement une adresse/rue, rechercher uniquement les restaurants et traiteurs autour de ce point
           if (mappedT.length && mappedT.every(isNonFoodAddressPlace) && num(mappedT[0].lat) && num(mappedT[0].lng)) {
