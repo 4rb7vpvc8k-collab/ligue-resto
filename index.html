@@ -984,7 +984,7 @@ var S={
 
 };
 
-// Sélection finale des styles de cuisine : 1 style principal max + 'seafood' en exception
+// Sélection finale des styles de cuisine : 1 style principal max + 'seafood' et 'veggie' cumulatifs
 function selectFinalCuisines(scores, priorityList) {
   var order = Object.keys(CUISINE_CAT_MAP);
   var prio = Array.isArray(priorityList) ? priorityList : [];
@@ -992,7 +992,7 @@ function selectFinalCuisines(scores, priorityList) {
   var bestScore = 0;
 
   order.forEach(function(k) {
-    if (k === "seafood") return;
+    if (k === "seafood" || k === "veggie") return;
     var sc = (scores && scores[k]) || 0;
     if (sc <= 0) return;
     if (!bestMain || sc > bestScore) {
@@ -1010,6 +1010,7 @@ function selectFinalCuisines(scores, priorityList) {
   var res = [];
   if (bestMain) res.push(bestMain);
   if (scores && (scores.seafood || 0) > 0) res.push("seafood");
+  if (scores && (scores.veggie || 0) > 0) res.push("veggie");
   return res;
 }
 
@@ -1033,7 +1034,7 @@ function matchCuisinesInText(text) {
   if (/curry|tandoori|naan|indien|indienne|biryani|masala|pakist/.test(haystack)) {
     add("indian");
   }
-  if (/restaurant\s+végétarien|restaurant\s+vegetarien|restaurant\s+vegan|restaurant\s+végan|100\s*%\s*végé|100\s*%\s*vegan|tout\s+végétarien|tout\s+vegan|cuisine\s+végétarienne|cuisine\s+vegetarienne|cuisine\s+végétale|cuisine\s+vegetale|vegan|végan|plant[\s-]*based/.test(haystack)) {
+  if (/\b(végétarien|vegetarien|végétarienne|vegetarienne|végétariens|vegetariens|veggie|végé|vege|vegan|végan|végétal|vegetal|végétale|vegetale|plant[\s-]*based)\b/.test(haystack)) {
     add("veggie");
   }
   if (/burrito|guacamole|mexicain|mexicaine|quesadilla|enchilada|nachos|fajita|tacos/.test(haystack)) {
@@ -1113,12 +1114,12 @@ function detectCuisineFromPlace(name, types, cuisineTag, reviews) {
 function isStreetOrAddressQuery(q) {
   var s = (q || "").trim();
   if (!s) return false;
-  var hasFoodWord = /\b(restaurant|resto|brasserie|bistrot|bistro|café|cafe|bar|pizza|pizzeria|burger|sushi|kebab|boulangerie|trattoria|ramen|tacos|crêperie|creperie)\b/i.test(s);
+  var hasFoodWord = /\b(restaurant|resto|brasserie|bistrot|bistro|café|cafe|bar|pizza|pizzeria|burger|sushi|kebab|boulangerie|trattoria|ramen|tacos|crêperie|creperie|chez|maison|atelier|comptoir|table)\b/i.test(s);
   if (hasFoodWord) return false;
-  if (/^\d{1,5}[\s,]+(bis|ter)?[\s,]*(rue|avenue|av\.?|boulevard|bd\.?|place|pl\.?|impasse|allée|allee|chemin|cours|quai|passage|villa|square|voie|sentier|faubourg)\b/i.test(s)) return true;
-  if (/\b(rue|avenue|av\.?|boulevard|bd\.?|place|pl\.?|impasse|allée|allee|chemin|cours|quai|passage|villa|square|voie|sentier|faubourg)\s+[a-zà-ÿ0-9'’\-\s,]+$/i.test(s)) return true;
+  if (/^\d{1,5}[\s,]+(bis|ter)?[\s,]*(rue|avenue|av\.?|boulevard|bd\.?|blvd\.?|place|pl\.?|impasse|allée|allee|chemin|cours|quai|passage|villa|square|voie|sentier|faubourg|fg\.?)\b/i.test(s)) return true;
+  if (/^(rue|avenue|av\.?|boulevard|bd\.?|blvd\.?|place|pl\.?|impasse|allée|allee|chemin|cours|quai|passage|villa|square|voie|sentier|faubourg|fg\.?)\s+[a-zà-ÿ0-9'’\-\s,]+$/i.test(s)) return true;
   if (/^\d{5}\s*[a-zà-ÿ\-\s]*$/i.test(s)) return true;
-  if (/\b\d{5}\b/.test(s) && /\b(paris|lyon|marseille|toulouse|nice|nantes|strasbourg|montpellier|bordeaux|lille|rennes|reims|france)\b/i.test(s)) return true;
+  if (/\b\d{5}\b/.test(s)) return true;
   return false;
 }
 
@@ -1928,7 +1929,7 @@ function rc(x, showR){
 
 function editReview(i){var x=S.rvl[i];if(!x||!x._id)return;
 var initCat = STYLE_CAT_MAP[x.cat] ? x.cat : "trad_low";
-var initCuisines = Array.isArray(x.cuisines) ? x.cuisines.slice(0, 2) : (x.cuisine ? String(x.cuisine).split(",").map(function(s){return s.trim();}).filter(Boolean).slice(0, 2) : (CUISINE_CAT_MAP[x.cat] ? [x.cat] : []));
+var initCuisines = Array.isArray(x.cuisines) ? x.cuisines.slice(0, 3) : (x.cuisine ? String(x.cuisine).split(",").map(function(s){return s.trim();}).filter(Boolean).slice(0, 3) : (CUISINE_CAT_MAP[x.cat] ? [x.cat] : []));
 var initCuisine = initCuisines.join(",");
 S.form={
   place:{pid:x.pid,n:x.resto,a:x.addr||"",lat:x.lat||null,lng:x.lng||null,cat:initCat,cuisines:initCuisines,cuisine:initCuisine},
@@ -2129,7 +2130,10 @@ function searchPlaces(q){
       var cuiList = getPlaceCuisineList(o);
       var matchCui = qCui && cuiList.indexOf(qCui) > -1;
       var matchQ = !hasTextQ || matchCui || strip(o.n).indexOf(strip(q)) > -1 || strip(o.a).indexOf(strip(q)) > -1;
-      var okDist = hasTextQ || matchCui || !num(o.lat) || !num(o.lng) || dist(center.lat, center.lng, o.lat, o.lng)*1000 <= rad * 2;
+      var refCenter = (S.smode === "address" && S.sc) ? S.sc : center;
+      var okDist = (S.smode === "address")
+        ? (num(o.lat) && num(o.lng) && dist(refCenter.lat, refCenter.lng, o.lat, o.lng)*1000 <= rad)
+        : (hasTextQ || matchCui || !num(o.lat) || !num(o.lng) || dist(refCenter.lat, refCenter.lng, o.lat, o.lng)*1000 <= rad * 2);
       if(matchQ && okDist){
         list.push({pid:o.pid, gPlaceId:o.gPlaceId, n:o.n, a:o.a, lat:o.lat, lng:o.lng, cat:o.cat, cuisines:cuiList, cuisine:cuiList.join(","), gPhoto:o.gPhoto||""});
       }
@@ -2155,34 +2159,82 @@ function searchPlaces(q){
           var mapped = (resp && resp.places ? resp.places : []).map(mapNewPlaceToBelly);
           resolve(mergeCommunity(mapped));
         } else {
-          // Si la recherche est une adresse (ex: "22 Bd de Belleville"), géocoder l'adresse et chercher les restos autour
+          // Si la recherche est une adresse (ex: "22 boulevard de belleville"), géocoder ou localiser via Places et chercher les restos autour
           if (isStreetOrAddressQuery(q)) {
-            geocode(q, async function(geoLoc) {
-              if (geoLoc && num(geoLoc.lat) && num(geoLoc.lng)) {
-                S.smode = "address";
-                S.slabel = q;
-                S.sc = { lat: geoLoc.lat, lng: geoLoc.lng };
-                S.mapC = { lat: geoLoc.lat, lng: geoLoc.lng };
-                if (S.filt.sort === "auto") S.filt.sort = "near";
-                try {
-                  var respAddr = await PlaceClass.searchNearby({
+            var geoLoc = await new Promise(function(resGeo) {
+              geocode(q, function(pt) { resGeo(pt); });
+            });
+            if (!geoLoc || !num(geoLoc.lat) || !num(geoLoc.lng)) {
+              try {
+                var respGeoTxt = await PlaceClass.searchByText({
+                  textQuery: q + ", France",
+                  fields: ["id", "displayName", "location", "formattedAddress", "types"],
+                  maxResultCount: 1,
+                  language: "fr"
+                });
+                var firstP = respGeoTxt && respGeoTxt.places && respGeoTxt.places[0];
+                if (firstP && firstP.location) {
+                  var fLat = typeof firstP.location.lat === "function" ? firstP.location.lat() : firstP.location.lat;
+                  var fLng = typeof firstP.location.lng === "function" ? firstP.location.lng() : firstP.location.lng;
+                  if (num(fLat) && num(fLng)) {
+                    geoLoc = { lat: fLat, lng: fLng, label: firstP.formattedAddress || q };
+                  }
+                }
+              } catch (eGeo) {}
+            }
+            if (geoLoc && num(geoLoc.lat) && num(geoLoc.lng)) {
+              S.smode = "address";
+              S.slabel = geoLoc.label || q;
+              S.sc = { lat: geoLoc.lat, lng: geoLoc.lng };
+              S.mapC = { lat: geoLoc.lat, lng: geoLoc.lng };
+              if (S.filt.sort === "auto") S.filt.sort = "near";
+              var addrTasks = [];
+              if (typeof PlaceClass.searchNearby === "function") {
+                addrTasks.push(
+                  PlaceClass.searchNearby({
                     fields: fields,
                     locationRestriction: { center: { lat: geoLoc.lat, lng: geoLoc.lng }, radius: rad },
                     includedTypes: ["restaurant", "fast_food_restaurant", "cafe", "bakery"],
                     rankPreference: "DISTANCE",
                     maxResultCount: 20,
                     language: "fr"
-                  });
-                  var mappedAddr = (respAddr && respAddr.places ? respAddr.places : []).map(mapNewPlaceToBelly);
-                  resolve(mergeCommunity(mappedAddr));
-                } catch (errA) {
-                  resolve(mergeCommunity([]));
-                }
-                return;
+                  }).then(function(r) {
+                    return (r && r.places ? r.places : []).map(mapNewPlaceToBelly);
+                  }).catch(function() { return []; })
+                );
               }
-              resolve(mergeCommunity([]));
-            });
-            return;
+              if (typeof PlaceClass.searchByText === "function") {
+                addrTasks.push(
+                  PlaceClass.searchByText({
+                    textQuery: "restaurant près de " + q,
+                    fields: fields,
+                    locationBias: { center: { lat: geoLoc.lat, lng: geoLoc.lng }, radius: rad },
+                    maxResultCount: 20,
+                    language: "fr"
+                  }).then(function(r) {
+                    return (r && r.places ? r.places : []).map(mapNewPlaceToBelly).filter(function(p) {
+                      if (isNonFoodAddressPlace(p)) return false;
+                      if (!num(p.lat) || !num(p.lng)) return true;
+                      return dist(geoLoc.lat, geoLoc.lng, p.lat, p.lng) * 1000 <= rad;
+                    });
+                  }).catch(function() { return []; })
+                );
+              }
+              var addrRes = await Promise.all(addrTasks);
+              var seenAddr = {};
+              var mergedAddr = [];
+              addrRes.forEach(function(list) {
+                list.forEach(function(item) {
+                  var k = keyOf(item);
+                  if (!seenAddr[k]) {
+                    seenAddr[k] = 1;
+                    mergedAddr.push(item);
+                  }
+                });
+              });
+              resolve(mergeCommunity(mergedAddr));
+              return;
+            }
           }
 
           var respT = await PlaceClass.searchByText({
@@ -2203,15 +2255,37 @@ function searchPlaces(q){
             S.sc = aLoc;
             S.mapC = aLoc;
             if (S.filt.sort === "auto") S.filt.sort = "near";
-            var respNearAddr = await PlaceClass.searchNearby({
-              fields: fields,
-              locationRestriction: { center: aLoc, radius: rad },
-              includedTypes: ["restaurant", "fast_food_restaurant", "cafe", "bakery"],
-              rankPreference: "DISTANCE",
-              maxResultCount: 20,
-              language: "fr"
+            var fbTasks = [
+              PlaceClass.searchNearby({
+                fields: fields,
+                locationRestriction: { center: aLoc, radius: rad },
+                includedTypes: ["restaurant", "fast_food_restaurant", "cafe", "bakery"],
+                rankPreference: "DISTANCE",
+                maxResultCount: 20,
+                language: "fr"
+              }).then(function(r) { return (r && r.places ? r.places : []).map(mapNewPlaceToBelly); }).catch(function() { return []; }),
+              PlaceClass.searchByText({
+                textQuery: "restaurant près de " + (mappedT[0].a || q),
+                fields: fields,
+                locationBias: { center: aLoc, radius: rad },
+                maxResultCount: 20,
+                language: "fr"
+              }).then(function(r) {
+                return (r && r.places ? r.places : []).map(mapNewPlaceToBelly).filter(function(p) {
+                  if (isNonFoodAddressPlace(p)) return false;
+                  if (!num(p.lat) || !num(p.lng)) return true;
+                  return dist(aLoc.lat, aLoc.lng, p.lat, p.lng) * 1000 <= rad;
+                });
+              }).catch(function() { return []; })
+            ];
+            var fbLists = await Promise.all(fbTasks);
+            var seenFb = {}, mappedNearAddr = [];
+            fbLists.forEach(function(list) {
+              list.forEach(function(item) {
+                var k = keyOf(item);
+                if (!seenFb[k]) { seenFb[k] = 1; mappedNearAddr.push(item); }
+              });
             });
-            var mappedNearAddr = (respNearAddr && respNearAddr.places ? respNearAddr.places : []).map(mapNewPlaceToBelly);
             resolve(mergeCommunity(mappedNearAddr));
             return;
           }
@@ -2359,7 +2433,7 @@ function fitResults(){
     }
     if(S.mapC){
       S.map.setCenter({lat: S.mapC.lat, lng: S.mapC.lng});
-      S.map.setZoom(15);
+      S.map.setZoom(16);
     }
   } catch(e){}
 }
@@ -2416,7 +2490,7 @@ function tapIndex(i){
     saveRecentSearch(p.n);
     S.form.place=p;
     S.form.cat = p.cat || getRestoCat(p.n, p.type, p.priceLunch, p.cuisine);
-    var pCuis = getPlaceCuisineList(p).slice(0, 2);
+    var pCuis = getPlaceCuisineList(p).slice(0, 3);
     S.form.cuisines = pCuis;
     S.form.cuisine = pCuis.join(",");
     render();
@@ -2609,7 +2683,7 @@ function openNoteWithPlace(){
   var p = S.sel;
   S.form.place = p;
   S.form.cat = p.cat || getRestoCat(p.n, p.type, p.priceLunch, p.cuisine);
-  var pCuis = getPlaceCuisineList(p).slice(0, 2);
+  var pCuis = getPlaceCuisineList(p).slice(0, 3);
   S.form.cuisines = pCuis;
   S.form.cuisine = pCuis.join(",");
   S.noteOpen = true;
@@ -2706,6 +2780,10 @@ function drawMarkers(){
   if(S.gMarkers){
     S.gMarkers.forEach(function(m){ if(m.getTitle() !== "Toi") m.setMap(null); });
     S.gMarkers = S.gMarkers.filter(function(m){ return m.getTitle() === "Toi"; });
+    if(S.smode==="address" && S.sc && num(S.sc.lat) && num(S.sc.lng)){
+      S.gMarkers.push(new google.maps.Marker({position:{lat:S.sc.lat,lng:S.sc.lng},map:S.map,title:S.slabel||"Adresse recherchée",zIndex:30,
+        icon:{path:google.maps.SymbolPath.CIRCLE,scale:9,fillColor:"#E5B83F",fillOpacity:1,strokeColor:"#192A3A",strokeWeight:3}}));
+    }
   }
   S.mk = [];
   var g = gmap(allv()), seen = {};
@@ -4737,7 +4815,8 @@ function sortAndFilterProfileRestos(items){
   }
   if(S.restCuiFilt){
     arr = arr.filter(function(p){
-      return p.cuisine === S.restCuiFilt || p.cat === S.restCuiFilt;
+      var list = getPlaceCuisineList(p);
+      return list.indexOf(S.restCuiFilt) > -1 || p.cat === S.restCuiFilt;
     });
   }
   var mode = S.restSort || "recent";
@@ -5242,6 +5321,10 @@ function initMap(){
       S.gMarkers.push(new google.maps.Marker({position:{lat:S.loc.lat,lng:S.loc.lng},map:S.map,title:"Toi",
         icon:{path:google.maps.SymbolPath.CIRCLE,scale:8,fillColor:"#4285F4",fillOpacity:1,strokeColor:"#FFFFFF",strokeWeight:3}}));
     }
+    if(S.smode==="address" && S.sc && num(S.sc.lat) && num(S.sc.lng)){
+      S.gMarkers.push(new google.maps.Marker({position:{lat:S.sc.lat,lng:S.sc.lng},map:S.map,title:S.slabel||"Adresse recherchée",zIndex:30,
+        icon:{path:google.maps.SymbolPath.CIRCLE,scale:9,fillColor:"#E5B83F",fillOpacity:1,strokeColor:"#192A3A",strokeWeight:3}}));
+    }
     drawMarkers();
   });
 }
@@ -5299,11 +5382,11 @@ function ntCuisine(k){
   if(idx > -1){
     arr.splice(idx, 1);
   } else {
-    if(k === "seafood"){
-      arr.push("seafood");
+    if(k === "seafood" || k === "veggie"){
+      arr.push(k);
     } else {
-      var hasSeafood = arr.indexOf("seafood") > -1;
-      arr = hasSeafood ? [k, "seafood"] : [k];
+      var extras = arr.filter(function(x){ return x === "seafood" || x === "veggie"; });
+      arr = [k].concat(extras);
     }
   }
   var scores = {};
