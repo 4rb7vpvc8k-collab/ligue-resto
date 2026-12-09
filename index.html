@@ -2447,14 +2447,18 @@ S.form={
 };
 S.noteOpen=true;renderNoteSheet()}
 
-function del(i){var x=S.rvl[i];if(!x||!x._id||!S.fdb)return;if(!confirm("Supprimer définitivement cet avis ?"))return;
-var col=x._p?S.fdb.collection("leagues/"+x._lg+"/reviews"):S.fdb.collection("reviews");
-col.doc(x._id).delete().then(function(){
-  if(x._p&&S.priv[x._lg]) S.priv[x._lg]=S.priv[x._lg].filter(function(y){return y._id!==x._id});
-  S.all=S.all.filter(function(y){return y._id!==x._id});
-  render();
-}).catch(function(){alert("Suppression impossible.")})}
-
+function del(i){
+  var x=S.rvl[i];
+  if(!x||!x._id||!S.fdb)return;
+  if(!confirm("Supprimer définitivement cet avis ?"))return;
+  var col=x._p?S.fdb.collection("leagues/"+x._lg+"/reviews"):S.fdb.collection("reviews");
+  col.doc(x._id).delete().then(function(){
+    if(x._p&&S.priv[x._lg]) S.priv[x._lg]=S.priv[x._lg].filter(function(y){return y._id!==x._id});
+    S.all=S.all.filter(function(y){return y._id!==x._id});
+    if(typeof logEventFB === "function"){ logEventFB("delete_review", {resto: x.resto || "", rid: x._id, priv: !!x._p}); }
+    render();
+  }).catch(function(){alert("Suppression impossible.")});
+}
 function ri(x){S.rvl.push(x);return S.rvl.length-1}
 var REASONS=["Insulte ou harcèlement","Faux avis ou spam","Contenu inapproprié","Autre"];
 function ridOf(x){return x._p?"l_"+x._lg+"_"+x._id:"p_"+x._id}
