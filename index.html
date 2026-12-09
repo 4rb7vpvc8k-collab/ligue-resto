@@ -797,9 +797,13 @@ function applyFilt(arr) {
   var f = S.filt;
   var gAll = (typeof gmap === "function" && typeof allv === "function") ? gmap(allv()) : {};
 
+  var qEmpty = !(S.sq || "").trim();
+  var onlyBellyRatedMode = qEmpty && S.smode !== "address" && ((f.cats && f.cats.length > 0) || (f.cuisine && f.cuisine.length > 0));
+
   var a = (arr || []).filter(function(p) {
     if (isNonFoodAddressPlace(p) || isExcludedBarOrStore(p)) return false;
     var g = gAll[keyOf(p)];
+    if (onlyBellyRatedMode && (!g || !g.c || g.c <= 0)) return false;
     var c = (g && g.cat) || p.cat || getRestoCat(p.n, p.type, p.priceLunch, p.cuisine, p.types, p.primaryType);
     var cuiList = getPlaceCuisineList(p);
     var pTypes = Array.isArray(p.types) ? p.types.map(function(x){ return String(x).toLowerCase(); }) : [];
@@ -1484,9 +1488,62 @@ async function fetchRestaurantsAndCaterersAround(PlaceClass, fields, centerLoc, 
 }
 
 function executeCatSearch(loc) {
-  if (typeof S === "undefined" || !S.filt || typeof loadGoogleMaps !== "function") return;
+  if (typeof S === "undefined" || !S.filt) return;
   S.sc = loc;
   S.mapC = loc;
+
+  // Quand on filtre par style ou catégorie (hors recherche d'adresse), n'afficher QUE les restaurants déjà notés sur Belly
+  if (S.smode !== "address") {
+    var radLimit = Math.max(S.filt.rad || 3000, 500);
+    var ratedGroups = (typeof groups === "function" && typeof allv === "function") ? groups(allv()) : [];
+    var candidates = ratedGroups.filter(function(o) {
+      return o && o.c > 0;
+    }).map(function(o) {
+      var cuiList = getPlaceCuisineList(o);
+      return {
+        pid: o.pid,
+        gPlaceId: o.gPlaceId,
+        n: o.n,
+        a: o.a,
+        lat: o.lat,
+        lng: o.lng,
+        cat: o.cat,
+        cuisines: cuiList,
+        cuisine: cuiList.join(","),
+        gPhoto: o.gPhoto || "",
+        c: o.c,
+        avg: o.s / o.c
+      };
+    });
+
+    var filtered = typeof applyFilt === "function" ? applyFilt(candidates) : candidates;
+    if (S.loc && num(S.loc.lat) && num(S.loc.lng)) {
+      var inRadius = filtered.filter(function(p) {
+        return !num(p.lat) || !num(p.lng) || dist(S.loc.lat, S.loc.lng, p.lat, p.lng) * 1000 <= radLimit;
+      });
+      if (inRadius.length > 0 || S.filt.rad !== 3000) {
+        filtered = inRadius;
+      }
+    }
+
+    filtered.forEach(function(p) {
+      if (p.gPlaceId && !p.gPhoto && S.gDetailsCache && !S.gDetailsCache[p.gPlaceId] && typeof fetchGooglePlaceDetails === "function") {
+        fetchGooglePlaceDetails(p);
+      }
+    });
+
+    S.sr = filtered;
+    S.busy = false;
+    if (typeof render === "function") render();
+    if (typeof upRes === "function") upRes();
+    if (S.tab === "map") {
+      if (typeof drawMarkers === "function") drawMarkers();
+      if (typeof fitResults === "function") fitResults();
+    }
+    return;
+  }
+
+  if (typeof loadGoogleMaps !== "function") return;
   S.busy = true;
   if (typeof render === "function") render();
 
