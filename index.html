@@ -4780,6 +4780,7 @@ function setP(){
     if(!ok){ alert(msgOrName); return; }
     S.pseudo=msgOrName;
     save();
+    if(typeof logEventFB === "function"){ logEventFB("change_pseudo", {pseudo: S.pseudo || ""}); }
     S.pt="prof";
     S.tab="home";
     render();
