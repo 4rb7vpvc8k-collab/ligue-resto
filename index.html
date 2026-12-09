@@ -3581,15 +3581,21 @@ if(num(p.lat)&&num(p.lng)){r.lat=p.lat;r.lng=p.lng}if(priv)r.pub=false;
 var promise;
 if(f.editId) {
   var oldCol = f.editLg ? S.fdb.collection("leagues/"+f.editLg+"/reviews") : S.fdb.collection("reviews");
-  promise = oldCol.doc(f.editId).delete().then(function(){
-    var ps=priv?tls.map(function(c){return S.fdb.collection("leagues/"+c+"/reviews").add(Object.assign({},r))}):[S.fdb.collection("reviews").add(r)];
-    return Promise.all(ps);
+  var editId = f.editId;
+  var psEdit = priv ? tls.map(function(c){ return S.fdb.collection("leagues/"+c+"/reviews").add(Object.assign({}, r)); }) : [S.fdb.collection("reviews").add(r)];
+  promise = Promise.all(psEdit).then(function(res){
+    return oldCol.doc(editId).delete().catch(function(){}).then(function(){ return res; });
   });
-} else {
+}else {
   var ps=priv?tls.map(function(c){return S.fdb.collection("leagues/"+c+"/reviews").add(Object.assign({},r))}):[S.fdb.collection("reviews").add(r)];
   promise = Promise.all(ps);
 }
-
+promise = promise.then(function(res){
+  if(typeof logEventFB === "function"){
+    logEventFB(f.editId ? "edit_review" : "create_review", {resto: p.n || "", note: f.note, priv: priv});
+  }
+  return res;
+});
 promise.then(function(){
   S.form={note:0,st:[],vis:f.vis,mode:f.mode,tls:tls.slice(),cat:"trad_low",cuisine:"",photo:"",editId:null,editLg:null};
   S.sr=null;S.sq="";
