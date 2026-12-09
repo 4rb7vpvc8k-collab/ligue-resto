@@ -2219,22 +2219,20 @@ function clearJoinParam(){
     window.history.replaceState({}, document.title, cleanUrl);
   } catch(e){}
 }
-
 function processPendingJoin(){
   var code = S.pendingJoin;
   if(!code || !S.fdb) return;
   if(route() !== "app") return;
   S.pendingJoin = "";
   clearJoinParam();
-  code = String(code).trim().toUpperCase().replace(/\s+/g,"-").replace(/[\/.]/g,"");
+  code = String(code).trim().toUpperCase().replace(/\s+/g,"-").replace(/[/.]/g,"");
   if(!code) return;
-
   if(S.leagues.indexOf(code) > -1){
     saveLeagueMembershipCloud(code, "join");
+    if(typeof logEventFB === "function"){ logEventFB("join_league", {code: code, via: "link"}); }
     pick(code);
     return;
   }
-
   S.fdb.collection("leagues").doc(code).get().then(function(doc){
     if(doc.exists){
       var d = doc.data() || {};
@@ -2243,6 +2241,7 @@ function processPendingJoin(){
       setLeagueMeta(code, d);
       syncUserInLeagueDoc(code);
       saveLeagueMembershipCloud(code, "join", d.name || "");
+      if(typeof logEventFB === "function"){ logEventFB("join_league", {code: code, via: "link"}); }
       pick(code);
       bellyAlert("Tu as rejoint la ligue « " + leagueLabel(code) + " » !");
       return;
@@ -2251,6 +2250,7 @@ function processPendingJoin(){
       if(!q.empty){
         syncUserInLeagueDoc(code);
         saveLeagueMembershipCloud(code, "join");
+        if(typeof logEventFB === "function"){ logEventFB("join_league", {code: code, via: "link"}); }
         pick(code);
         bellyAlert("Tu as rejoint la ligue « " + leagueLabel(code) + " » !");
       } else {
@@ -2259,6 +2259,14 @@ function processPendingJoin(){
     });
   }).catch(function(){});
 }
+``` [Notebook sources]
+
+3. Clique sur **Commit changes...** en haut pour enregistrer.
+
+*Vérification :* Ouvre un lien d'invitation avec `?join=CODE` sur l'appli, recharge la page, et vérifie que la ligue reste bien dans `profiles/{ton_uid}` et que `join_league` apparaît dans `activity_logs`.
+
+Dis-moi quand c'est enregistré, ou si tu veux qu'on ajoute `logEventFB` sur une autre action précise (comme la modification de bio ou de zone).
+
 function nav(){
 var T=[
   ["home", '<svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>', "Accueil"],
