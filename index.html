@@ -3793,22 +3793,6 @@ function createLeague(){
   tryGenerate(5);
 }
 
-function leaveLeague(c){
-  bellyConfirm("Quitter la ligue « "+leagueLabel(c)+" » ?", function(){
-    var i=S.leagues.indexOf(c);if(i>-1)S.leagues.splice(i,1);
-    if(S.unsubs[c]){try{S.unsubs[c]()}catch(e){}delete S.unsubs[c]}
-    delete S.priv[c];
-    if(S.leagueNames&&S.leagueNames[c])delete S.leagueNames[c];
-    if(S.leaguePhotos&&S.leaguePhotos[c])delete S.leaguePhotos[c];
-    if(S.leagueNotifs&&S.leagueNotifs[c])delete S.leagueNotifs[c];
-    if(S.leagueMeta&&S.leagueMeta[c])delete S.leagueMeta[c];
-    if(S.form.tls)S.form.tls=S.form.tls.filter(function(x){return x!==c});
-    if(S.league===c)S.league=S.leagues[0]||"";
-    S.leagueOpen=false;
-    saveLeagueMembershipCloud(c, "leave");
-    save();render();
-  }, {danger:true, confirmText:"Quitter"});
-}
 
 function join(){
   var inp = document.getElementById("lg");
