@@ -4718,7 +4718,23 @@ function geocode(q,cb){
 }
 function onbDone(){var d=(S.dept||"").trim(),u=S.user;function fin(){if(u)ls("lr_onb_"+u.uid,"1");S.tab="home";save();render()}
 if(!d){S.home=null;fin();return}geocode(d,function(h){if(h)S.home=h;fin()})}
-function setHome(){var d=val("dp");S.dept=d;if(!d){S.home=null;save();render();return}geocode(d,function(h){if(h)S.home=h;save();render()})}
+function setHome(){
+  var d=val("dp");
+  S.dept=d;
+  if(!d){
+    S.home=null;
+    save();
+    if(typeof logEventFB === "function"){ logEventFB("set_home", {dept: ""}); }
+    render();
+    return;
+  }
+  geocode(d,function(h){
+    if(h)S.home=h;
+    save();
+    if(typeof logEventFB === "function"){ logEventFB("set_home", {dept: d, hasCoords: !!h}); }
+    render();
+  });
+}
 function wSubmit(){
   var up=S.wm==="up",e=val("wem"),p=val("pw"),n=up?val("wps"):"";
   if(!e||!p||(up&&!n)){alert("Champs requis");return}
