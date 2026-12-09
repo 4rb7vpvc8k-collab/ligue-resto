@@ -3717,16 +3717,15 @@ function dismissFollowNotif(encUid){
 function saveLeagueMembershipCloud(code, mode, customName){
   if(!S.fdb || !S.uid || !code) return Promise.resolve();
   var ref = S.fdb.collection("profiles").doc(S.uid);
-  var payload = {
-    leagues: mode === "leave"
-      ? firebase.firestore.FieldValue.arrayRemove(code)
-      : firebase.firestore.FieldValue.arrayUnion(code)
-  };
-  if(mode !== "leave"){
+  var payload = {};
+  if(mode === "leave"){
+    payload.leagues = firebase.firestore.FieldValue.arrayRemove(code);
+    payload["leagueNames." + code] = firebase.firestore.FieldValue.delete();
+  } else {
+    payload.leagues = firebase.firestore.FieldValue.arrayUnion(code);
     var nm = customName || (S.leagueNames && S.leagueNames[code]) || "";
     if(nm){
-      payload.leagueNames = {};
-      payload.leagueNames[code] = nm;
+      payload["leagueNames." + code] = nm;
     }
   }
   return ref.set(payload, {merge: true}).catch(function(e){
@@ -3734,6 +3733,23 @@ function saveLeagueMembershipCloud(code, mode, customName){
   });
 }
 
+function leaveLeague(c){
+  bellyConfirm("Quitter la ligue « "+leagueLabel(c)+" » ?", function(){
+    var i=S.leagues.indexOf(c);if(i>-1)S.leagues.splice(i,1);
+    if(S.unsubs[c]){try{S.unsubs[c]()}catch(e){}delete S.unsubs[c]}
+    delete S.priv[c];
+    if(S.leagueNames&&S.leagueNames[c])delete S.leagueNames[c];
+    if(S.leaguePhotos&&S.leaguePhotos[c])delete S.leaguePhotos[c];
+    if(S.leagueNotifs&&S.leagueNotifs[c])delete S.leagueNotifs[c];
+    if(S.leagueMeta&&S.leagueMeta[c])delete S.leagueMeta[c];
+    if(S.form&&S.form.tls)S.form.tls=S.form.tls.filter(function(x){return x!==c});
+    if(S.league===c)S.league=S.leagues[0]||"";
+    S.leagueOpen=false;
+    save();
+    saveLeagueMembershipCloud(c, "leave");
+    render();
+  }, {danger:true, confirmText:"Quitter"});
+}
 function createLeague(){
   var nameEl = document.getElementById("lgn");
   var customName = nameEl ? nameEl.value.trim().slice(0, 40) : "";
