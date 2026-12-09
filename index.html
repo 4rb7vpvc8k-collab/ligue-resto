@@ -2303,9 +2303,7 @@ if(S.tab==="me"){
     _pfPts=groups(allv().filter(function(x){return x.uid===S.uid})).filter(function(o){return o.c>0&&num(o.lat)&&num(o.lng)});
     if(_pfPts.length)_pfMapKey="me:"+S.uid+":"+(ls("lr_theme")||"light")+":"+_pfPts.map(function(o){return keyOf(o)+"@"+(o.s/o.c).toFixed(2)+","+o.lat+","+o.lng}).join("|");
   } else if(S.viewUser&&(S.viewPt||"prof")==="prof"&&!S.viewSub){
-    var _vProf=S.viewProf||{};
-    var _vCanSee=isMutualFriend(S.viewUser.uid)||!_vProf.isPrivate;
-    if(_vCanSee){
+    if(isMutualFriend(S.viewUser.uid)){
       _pfPts=groups(allv().filter(function(x){return x.uid===S.viewUser.uid})).filter(function(o){return o.c>0&&num(o.lat)&&num(o.lng)});
       if(_pfPts.length)_pfMapKey="u:"+S.viewUser.uid+":"+(ls("lr_theme")||"light")+":"+_pfPts.map(function(o){return keyOf(o)+"@"+(o.s/o.c).toFixed(2)+","+o.lat+","+o.lng}).join("|");
     }
@@ -5755,9 +5753,10 @@ function initProfileUserMap(mr, mapKey){
     if(!target)return;
     if(mapKey&&target.getAttribute("data-map-key")!==mapKey)return;
     var isDark=ls("lr_theme")==="dark";
-    var map=new google.maps.Map(target,{center:{lat:pts[0].lat,lng:pts[0].lng},zoom:13,disableDefaultUI:true,gestureHandling:"greedy",styles:isDark?GMAPS_DARK_STYLE:[]});
+    var map=new google.maps.Map(target,{center:{lat:pts[0].lat,lng:pts[0].lng},zoom:13,disableDefaultUI:true,gestureHandling:"greedy",clickableIcons:false,styles:isDark?GMAPS_DARK_STYLE:[]});
     var bounds=new google.maps.LatLngBounds();
     var info=new google.maps.InfoWindow();
+    map.addListener("click",function(){try{info.close();}catch(e){}});
     pts.forEach(function(o){
       var avg=o.s/o.c;
       bounds.extend({lat:o.lat,lng:o.lng});
@@ -5778,7 +5777,7 @@ function pfTabs(c){
   if(c.pt==="wish")return h+pfGrid(c.wish,c.own?"Ta liste est vide":"Aucun resto à tester",c.own);
   h+=c.idcard;
   h+=pfTop(c.top,c.own,c.own?"Mon top 5":"Son top 5");
-  h+=pfUserMapHTML(c);
+  if(c.own || c.isFriend) h+=pfUserMapHTML(c);
   return h+pfLinks(c);
 }
 function pfLinks(c){
@@ -5840,7 +5839,7 @@ function userView(u){
           inCommon: S.leagues.indexOf(code) > -1
         };
       }) : []);
-  var c={own:false,targetUid:u.uid,mine:mine,mr:mr,top:top,
+  var c={own:false,isFriend:isM,targetUid:u.uid,mine:mine,mr:mr,top:top,
     leaguesList:uLeagues,
     likes:Array.isArray(prof.likes)?prof.likes:[],wish:Array.isArray(prof.wish)?prof.wish:[],friends:Array.isArray(prof.friends)?prof.friends:[],
     pt:S.viewPt||"prof",sub:S.viewSub||null,clearSub:"S.viewSub=null;render()"};
