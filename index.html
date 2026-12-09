@@ -4132,6 +4132,7 @@ function addFriend(uid,pseudo){
   if(!hasFriend(uid)){
     S.friends.push({uid:uid,pseudo:pseudo||"Utilisateur"});
     save();
+    if(typeof logEventFB === "function"){ logEventFB("follow_user", {targetUid: uid, targetPseudo: pseudo || "Utilisateur"}); }
     if(S.fdb && S.uid){
       S.fdb.collection("follows").doc(S.uid+"__"+uid).set({
         from: S.uid,
@@ -4148,6 +4149,7 @@ function addFriend(uid,pseudo){
 function delFriend(uid){
   S.friends=S.friends.filter(function(f){return f.uid!==uid});
   save();
+  if(typeof logEventFB === "function"){ logEventFB("unfollow_user", {targetUid: uid}); }
   if(S.fdb && S.uid){
     S.fdb.collection("follows").doc(S.uid+"__"+uid).delete().catch(function(){});
   }
