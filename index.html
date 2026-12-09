@@ -2295,21 +2295,33 @@ if(S.pendingJoin && S.fdb){ processPendingJoin(); return; }
 nav();if(!S.pseudo){S.tab="me";S.pt="set"}
 var h=S.tab==="home"?home():S.tab==="map"?explore():S.tab==="add"?add():S.tab==="league"?league():me();
 var _appEl=document.getElementById("app");
-if(_appEl.innerHTML!==h){_appEl.innerHTML=h;}
-var _hr=document.querySelector(".pg-hero");if(_hr){_hr.style.paddingTop="68px";_hr.style.minHeight="295px";applyHeroBand(true)}else{applyHeroBand(false)}
-if(S.tab==="map")initMap();
+var _oldPfMap=document.getElementById("pf-user-map");
+var _pfMapKey="";
+var _pfPts=[];
 if(S.tab==="me"){
   if(!S.viewUser&&(S.pt||"prof")==="prof"&&!S.sub){
-    var _meMine=allv().filter(function(x){return x.uid===S.uid});
-    initProfileUserMap(groups(_meMine));
+    _pfPts=groups(allv().filter(function(x){return x.uid===S.uid})).filter(function(o){return o.c>0&&num(o.lat)&&num(o.lng)});
+    if(_pfPts.length)_pfMapKey="me:"+S.uid+":"+(ls("lr_theme")||"light")+":"+_pfPts.map(function(o){return keyOf(o)+"@"+(o.s/o.c).toFixed(2)+","+o.lat+","+o.lng}).join("|");
   } else if(S.viewUser&&(S.viewPt||"prof")==="prof"&&!S.viewSub){
     var _vProf=S.viewProf||{};
     var _vCanSee=isMutualFriend(S.viewUser.uid)||!_vProf.isPrivate;
     if(_vCanSee){
-      var _vMine=allv().filter(function(x){return x.uid===S.viewUser.uid});
-      initProfileUserMap(groups(_vMine));
+      _pfPts=groups(allv().filter(function(x){return x.uid===S.viewUser.uid})).filter(function(o){return o.c>0&&num(o.lat)&&num(o.lng)});
+      if(_pfPts.length)_pfMapKey="u:"+S.viewUser.uid+":"+(ls("lr_theme")||"light")+":"+_pfPts.map(function(o){return keyOf(o)+"@"+(o.s/o.c).toFixed(2)+","+o.lat+","+o.lng}).join("|");
     }
   }
+}
+var _keepPfMap=!!(_oldPfMap&&_pfMapKey&&_oldPfMap.getAttribute("data-map-key")===_pfMapKey&&_oldPfMap.childElementCount>0);
+if(_keepPfMap){_oldPfMap.remove();}
+if(_appEl.innerHTML!==h){_appEl.innerHTML=h;}
+if(_keepPfMap){
+  var _newPfMap=document.getElementById("pf-user-map");
+  if(_newPfMap&&_newPfMap.parentNode)_newPfMap.parentNode.replaceChild(_oldPfMap,_newPfMap);
+}
+var _hr=document.querySelector(".pg-hero");if(_hr){_hr.style.paddingTop="68px";_hr.style.minHeight="295px";applyHeroBand(true)}else{applyHeroBand(false)}
+if(S.tab==="map")initMap();
+if(S.tab==="me"&&_pfPts.length&&!_keepPfMap){
+  initProfileUserMap(_pfPts,_pfMapKey);
 }
 applyEmptyText();
 if(S.noteOpen){updateNoteSheetBody()}}
@@ -5732,14 +5744,18 @@ function pfUserMapHTML(c){
   }
   return h+'<div id="pf-user-map" style="height:230px;border-radius:22px;overflow:hidden;border:1px solid var(--bd);margin-bottom:14px"></div>';
 }
-function initProfileUserMap(mr){
+function initProfileUserMap(mr, mapKey){
   var el=document.getElementById("pf-user-map");
   if(!el)return;
   var pts=(mr||[]).filter(function(o){return o.c>0&&num(o.lat)&&num(o.lng)});
   if(!pts.length)return;
+  if(mapKey)el.setAttribute("data-map-key",mapKey);
   loadGoogleMaps(function(){
+    var target=document.getElementById("pf-user-map");
+    if(!target)return;
+    if(mapKey&&target.getAttribute("data-map-key")!==mapKey)return;
     var isDark=ls("lr_theme")==="dark";
-    var map=new google.maps.Map(el,{center:{lat:pts[0].lat,lng:pts[0].lng},zoom:13,disableDefaultUI:true,gestureHandling:"greedy",styles:isDark?GMAPS_DARK_STYLE:[]});
+    var map=new google.maps.Map(target,{center:{lat:pts[0].lat,lng:pts[0].lng},zoom:13,disableDefaultUI:true,gestureHandling:"greedy",styles:isDark?GMAPS_DARK_STYLE:[]});
     var bounds=new google.maps.LatLngBounds();
     var info=new google.maps.InfoWindow();
     pts.forEach(function(o){
@@ -5747,9 +5763,9 @@ function initProfileUserMap(mr){
       bounds.extend({lat:o.lat,lng:o.lng});
       var mk=new google.maps.Marker({position:{lat:o.lat,lng:o.lng},map:map,title:o.n,icon:makeBellyPinIcon(avg,true,getRestoColor(o))});
       var pObj={pid:o.pid,gPlaceId:o.gPlaceId||null,n:o.n,a:o.a,lat:o.lat,lng:o.lng,cat:o.cat};
-      var pIdx=hp(pObj);
       mk.addListener("click",function(){
-        info.setContent('<div style="padding:3px 4px;min-width:145px"><b>'+esc(o.n)+'</b><br><span style="color:#E5B83F">'+stars(avg)+'</span> <b>'+avg.toFixed(1).replace(".",",")+'</b><br><a href="#" onclick="openO('+pIdx+');return false" style="display:inline-block;margin-top:4px;font-weight:800;color:#192A3A;text-decoration:underline">Voir la fiche →</a></div>');
+        var idx=hp(pObj);
+        info.setContent('<div style="padding:3px 4px;min-width:145px"><b>'+esc(o.n)+'</b><br><span style="color:#E5B83F">'+stars(avg)+'</span> <b>'+avg.toFixed(1).replace(".",",")+'</b><br><a href="#" onclick="openO('+idx+');return false" style="display:inline-block;margin-top:4px;font-weight:800;color:#192A3A;text-decoration:underline">Voir la fiche →</a></div>');
         info.open(map,mk);
       });
     });
