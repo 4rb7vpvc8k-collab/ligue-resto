@@ -2517,8 +2517,8 @@ function confirmRep(k){var x=S.rx;closeSheet();if(!x||!S.fdb||!S.user)return;var
 S.fdb.collection("reports").doc(u+"__"+rid).set({rid:rid,path:x._p?"leagues/"+x._lg+"/reviews/"+x._id:"reviews/"+x._id,reporter:u,reviewUid:x.uid,reason:REASONS[k],resto:x.resto,avis:x.avis||"",ts:Date.now()})
 .then(function(){return S.fdb.collection("flags").doc(rid).set({by:firebase.firestore.FieldValue.arrayUnion(u)},{merge:true})})
 .then(function(){alert("Merci, l’avis a été signalé.")}).catch(function(){alert("Déjà signalé ou échec.")})}
-function blk(i){var x=S.rvl[i];if(!x)return;if(!confirm("Bloquer "+(x.pseudo||"cet utilisateur")+" ?"))return;S.blocked.push({u:x.uid,n:x.pseudo||"?"});save();render()}
-function unblk(k){S.blocked.splice(k,1);save();render()}
+function blk(i){var x=S.rvl[i];if(!x)return;if(!confirm("Bloquer "+(x.pseudo||"cet utilisateur")+" ?"))return;S.blocked.push({u:x.uid,n:x.pseudo||"?"});save();if(typeof logEventFB === "function"){ logEventFB("block_user", {targetUid: x.uid, targetPseudo: x.pseudo || "?"}); }render()}
+function unblk(k){var b=S.blocked[k];S.blocked.splice(k,1);save();if(typeof logEventFB === "function"){ logEventFB("unblock_user", {targetUid: b && b.u ? b.u : "", targetPseudo: b && b.n ? b.n : ""}); }render()}
 function keyOf(p){return p.pid||("n:"+p.n.toLowerCase().trim())}
 function gmap(list){
   var g={};
