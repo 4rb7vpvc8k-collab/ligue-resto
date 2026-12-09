@@ -1976,45 +1976,51 @@ try{S.leagueNotifs=JSON.parse(ls("lr_league_notifs")||"{}")}catch(e){}
 try{S.leagueMeta=JSON.parse(ls("lr_league_meta")||"{}")}catch(e){}
 S.dept=ls("lr_dept")||"";try{S.blocked=JSON.parse(ls("lr_blocked")||"[]");S.likes=JSON.parse(ls("lr_likes")||"[]");S.wish=JSON.parse(ls("lr_wish")||"[]");S.friends=JSON.parse(ls("lr_friends")||"[]");S.ignoredFollows=JSON.parse(ls("lr_ignored_follows")||"[]");S.top=JSON.parse(ls("lr_top")||"[null,null,null,null,null]")}catch(e){}S.bio=ls("lr_bio")||"";S.col=ls("lr_col")||"";S.isPrivate=ls("lr_private")==="1";if(!S.col){S.col=newColor();ls("lr_col",S.col)}try{S.home=JSON.parse(ls("lr_home")||"null")}catch(e){}
 if(S.league&&S.leagues.indexOf(S.league)<0)S.leagues.push(S.league);
-function save(){ls("lr_pseudo",S.pseudo);ls("lr_league",S.league);ls("lr_leagues",JSON.stringify(S.leagues));ls("lr_league_names",JSON.stringify(S.leagueNames||{}));ls("lr_league_notifs",JSON.stringify(S.leagueNotifs||{}));ls("lr_league_meta",JSON.stringify(S.leagueMeta||{}));ls("lr_dept",S.dept||"");ls("lr_blocked",JSON.stringify(S.blocked));ls("lr_likes",JSON.stringify(S.likes));ls("lr_wish",JSON.stringify(S.wish));ls("lr_friends",JSON.stringify(S.friends));ls("lr_ignored_follows",JSON.stringify(S.ignoredFollows||[]));ls("lr_top",JSON.stringify(S.top));ls("lr_bio",S.bio||"");ls("lr_col",S.col||"");ls("lr_home",JSON.stringify(S.home||null));
-ls("lr_private",S.isPrivate?"1":"0");
-if(S.user&&!S.user.isAnonymous&&S.fdb)S.fdb.collection("profiles").doc(S.user.uid).set({pseudo:S.pseudo,leagues:S.leagues,leagueNames:S.leagueNames||{},leagueNotifs:S.leagueNotifs||{},dept:S.dept||"",home:S.home||null,blocked:S.blocked,likes:S.likes,wish:S.wish,friends:S.friends,ignoredFollows:S.ignoredFollows||[],top:S.top,bio:S.bio||"",col:S.col||"",isPrivate:!!S.isPrivate}).catch(function(){})}
-// --- Notifications intégrées Belly (remplace les alertes natives) ---
-window.bellyAlert = function(msg, opts){
-  opts = opts || {};
-  var old = document.getElementById("belly-noti-modal");
-  if(old) old.remove();
-  var text = String(msg || "");
-  var codeMatch = text.match(/LG-[A-Z0-9]{4}-[A-Z0-9]{4}/i);
-  var code = opts.code || (codeMatch ? codeMatch[0].toUpperCase() : "");
-  var wrap = document.createElement("div");
-  wrap.id = "belly-noti-modal";
-  wrap.className = "belly-noti-ov";
-  wrap.onclick = function(){ wrap.remove(); };
-  var codeBox = code
-    ? '<div class="belly-noti-code"><span>' + esc(code) + '</span><button type="button" id="belly-noti-copy">Copier le code</button></div>'
-    : '';
-  wrap.innerHTML =
-    '<div class="belly-noti-card" onclick="event.stopPropagation()">' +
-      '<div class="belly-noti-badge">Belly</div>' +
-      '<div class="belly-noti-msg">' + esc(text) + '</div>' +
-      codeBox +
-      '<div class="belly-noti-actions">' +
-        '<button type="button" class="belly-noti-btn pri" id="belly-noti-ok">' + esc(opts.okText || "Compris") + '</button>' +
-      '</div>' +
-    '</div>';
-  document.body.appendChild(wrap);
-  var okBtn = document.getElementById("belly-noti-ok");
-  if(okBtn) okBtn.onclick = function(){ wrap.remove(); if(typeof opts.onClose === "function") opts.onClose(); };
-  var cpBtn = document.getElementById("belly-noti-copy");
-  if(cpBtn){
-    cpBtn.onclick = function(){
-      try{ navigator.clipboard.writeText(code); }catch(e){}
-      cpBtn.textContent = "Copié ✓";
-    };
-  }
-};
+function save(){
+  var curTheme = ls("lr_theme") || "light";
+  ls("lr_pseudo", S.pseudo);
+  ls("lr_league", S.league);
+  ls("lr_leagues", JSON.stringify(S.leagues));
+  ls("lr_league_names", JSON.stringify(S.leagueNames || {}));
+  ls("lr_league_notifs", JSON.stringify(S.leagueNotifs || {}));
+  ls("lr_league_meta", JSON.stringify(S.leagueMeta || {}));
+  ls("lr_dept", S.dept || "");
+  ls("lr_blocked", JSON.stringify(S.blocked));
+  ls("lr_likes", JSON.stringify(S.likes));
+  ls("lr_wish", JSON.stringify(S.wish));
+  ls("lr_friends", JSON.stringify(S.friends));
+  ls("lr_ignored_follows", JSON.stringify(S.ignoredFollows || []));
+  ls("lr_top", JSON.stringify(S.top));
+  ls("lr_bio", S.bio || "");
+  ls("lr_col", S.col || "");
+  ls("lr_home", JSON.stringify(S.home || null));
+  ls("lr_private", S.isPrivate ? "1" : "0");
+  ls("lr_recent_searches", JSON.stringify(S.recentSearches || []));
 
+  if(S.user && S.fdb){
+    S.fdb.collection("profiles").doc(S.user.uid).set({
+      pseudo: S.pseudo || "",
+      isAnonymous: !!S.user.isAnonymous,
+      leagues: S.leagues || [],
+      leagueNames: S.leagueNames || {},
+      leagueNotifs: S.leagueNotifs || {},
+      dept: S.dept || "",
+      home: S.home || null,
+      blocked: S.blocked || [],
+      likes: S.likes || [],
+      wish: S.wish || [],
+      friends: S.friends || [],
+      ignoredFollows: S.ignoredFollows || [],
+      top: S.top || [null, null, null, null, null],
+      bio: S.bio || "",
+      col: S.col || "",
+      isPrivate: !!S.isPrivate,
+      theme: curTheme,
+      recentSearches: S.recentSearches || [],
+      updatedAt: Date.now()
+    }, {merge: true}).catch(function(){});
+  }
+}
 window.bellyConfirm = function(msg, onConfirm, opts){
   opts = opts || {};
   var old = document.getElementById("belly-noti-modal");
