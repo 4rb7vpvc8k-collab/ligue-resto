@@ -1965,6 +1965,7 @@ function goBackFromUser(){
 function toggleProfilePrivacy(){
   S.isPrivate = !S.isPrivate;
   save();
+  if(typeof logEventFB === "function"){ logEventFB("toggle_private_account", {isPrivate: !!S.isPrivate}); }
   render();
 }
 function go(t){S.navStack=[];S.tab=t;S.sel=null;S.focus=null;S.sub=null;S.viewUser=null;S.viewProf=null;S.viewPt="prof";S.viewSub=null;if(t==="league"){S.leagueOpen=false}render()}
