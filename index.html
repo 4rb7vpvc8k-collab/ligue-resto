@@ -4046,6 +4046,7 @@ function toggleTheme(){
   var next = current === "light" ? "dark" : "light";
   ls("lr_theme", next);
   applyThemeStyles();
+  save();
   render();
 }
 
@@ -4853,7 +4854,9 @@ function saveRecentSearch(term){
   if(t.length < 2) return;
   var list = getRecentSearches().filter(function(x){ return String(x).toLowerCase() !== t.toLowerCase(); });
   list.unshift(t);
-  try { localStorage.setItem("lr_recent_searches", JSON.stringify(list.slice(0, 8))); } catch(e){}
+  S.recentSearches = list.slice(0, 8);
+  try { localStorage.setItem("lr_recent_searches", JSON.stringify(S.recentSearches)); } catch(e){}
+  save();
 }
 
 function openNoteSheet(){
