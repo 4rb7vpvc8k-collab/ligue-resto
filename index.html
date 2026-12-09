@@ -2298,9 +2298,18 @@ var _appEl=document.getElementById("app");
 if(_appEl.innerHTML!==h){_appEl.innerHTML=h;}
 var _hr=document.querySelector(".pg-hero");if(_hr){_hr.style.paddingTop="68px";_hr.style.minHeight="295px";applyHeroBand(true)}else{applyHeroBand(false)}
 if(S.tab==="map")initMap();
-if(S.tab==="me"&&!S.viewUser&&(S.pt||"prof")==="prof"&&!S.sub){
-  var _meMine=allv().filter(function(x){return x.uid===S.uid});
-  initProfileUserMap(groups(_meMine));
+if(S.tab==="me"){
+  if(!S.viewUser&&(S.pt||"prof")==="prof"&&!S.sub){
+    var _meMine=allv().filter(function(x){return x.uid===S.uid});
+    initProfileUserMap(groups(_meMine));
+  } else if(S.viewUser&&(S.viewPt||"prof")==="prof"&&!S.viewSub){
+    var _vProf=S.viewProf||{};
+    var _vCanSee=isMutualFriend(S.viewUser.uid)||!_vProf.isPrivate;
+    if(_vCanSee){
+      var _vMine=allv().filter(function(x){return x.uid===S.viewUser.uid});
+      initProfileUserMap(groups(_vMine));
+    }
+  }
 }
 applyEmptyText();
 if(S.noteOpen){updateNoteSheetBody()}}
@@ -3376,7 +3385,8 @@ function drawMarkers(){
     }
   }
   S.mk = [];
-  var g = gmap(allv()), seen = {};
+  var myRevs = allv().filter(function(x){ return x.uid === S.uid; });
+  var g = gmap(myRevs), seen = {};
   var hasSearch = Array.isArray(S.sr) || !!(S.sq && S.sq.trim()) || (S.filt && ((S.filt.cats && S.filt.cats.length) || (S.filt.cuisine && S.filt.cuisine.length)));
   var srKeys = {};
   if(Array.isArray(S.sr)){
@@ -3413,16 +3423,21 @@ function drawMarkers(){
     S.gMarkers.push(mk);
   });
 
+  var gAll = hasSearch ? gmap(allv()) : {};
   var listToDraw = (S.sr || []);
   listToDraw.forEach(function(p){
-    if(seen[keyOf(p)] || !num(p.lat) || !num(p.lng)) return;
+    var k = keyOf(p);
+    if(seen[k] || !num(p.lat) || !num(p.lng)) return;
+    var comm = gAll[k];
+    var hasComm = comm && comm.c > 0;
+    var commAvg = hasComm ? (comm.s / comm.c) : null;
     var col = getRestoColor(p);
     var mk = new google.maps.Marker({
       position: {lat: p.lat, lng: p.lng},
       map: S.map,
       title: p.n,
-      zIndex: 10,
-      icon: makeBellyPinIcon(null, false, col)
+      zIndex: hasComm ? 15 : 10,
+      icon: makeBellyPinIcon(commAvg, hasComm, col)
     });
     mk.addListener("click", function(){
       if(!S.gInfo) S.gInfo = new google.maps.InfoWindow();
@@ -5731,8 +5746,10 @@ function initProfileUserMap(mr){
       var avg=o.s/o.c;
       bounds.extend({lat:o.lat,lng:o.lng});
       var mk=new google.maps.Marker({position:{lat:o.lat,lng:o.lng},map:map,title:o.n,icon:makeBellyPinIcon(avg,true,getRestoColor(o))});
+      var pObj={pid:o.pid,gPlaceId:o.gPlaceId||null,n:o.n,a:o.a,lat:o.lat,lng:o.lng,cat:o.cat};
+      var pIdx=hp(pObj);
       mk.addListener("click",function(){
-        info.setContent('<div style="padding:3px 4px"><b>'+esc(o.n)+'</b><br><span style="color:#E5B83F">'+stars(avg)+'</span> <b>'+avg.toFixed(1).replace(".",",")+'</b></div>');
+        info.setContent('<div style="padding:3px 4px;min-width:145px"><b>'+esc(o.n)+'</b><br><span style="color:#E5B83F">'+stars(avg)+'</span> <b>'+avg.toFixed(1).replace(".",",")+'</b><br><a href="#" onclick="openO('+pIdx+');return false" style="display:inline-block;margin-top:4px;font-weight:800;color:#192A3A;text-decoration:underline">Voir la fiche →</a></div>');
         info.open(map,mk);
       });
     });
