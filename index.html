@@ -3763,6 +3763,15 @@ function saveLeagueMembershipCloud(code, mode, customName){
   });
 }
 
+function removeUserFromLeagueDoc(code){
+  if(!S.fdb || !S.uid || !code) return;
+  var patch = {
+    members: firebase.firestore.FieldValue.arrayRemove(S.uid)
+  };
+  patch["memberProfiles." + S.uid] = firebase.firestore.FieldValue.delete();
+  S.fdb.collection("leagues").doc(code).update(patch).catch(function(){});
+}
+
 function leaveLeague(c){
   bellyConfirm("Quitter la ligue « "+leagueLabel(c)+" » ?", function(){
     var i=S.leagues.indexOf(c);if(i>-1)S.leagues.splice(i,1);
@@ -3775,12 +3784,15 @@ function leaveLeague(c){
     if(S.form&&S.form.tls)S.form.tls=S.form.tls.filter(function(x){return x!==c});
     if(S.league===c)S.league=S.leagues[0]||"";
     S.leagueOpen=false;
-    if(typeof logEventFB === "function"){ logEventFB("leave_league", {code: c}); }
     save();
     saveLeagueMembershipCloud(c, "leave");
+    removeUserFromLeagueDoc(c);
+    if(typeof logEventFB === "function"){ logEventFB("leave_league", {code: c}); }
     render();
   }, {danger:true, confirmText:"Quitter"});
 }
+
+
 function createLeague(){
   var nameEl = document.getElementById("lgn");
   var customName = nameEl ? nameEl.value.trim().slice(0, 40) : "";
