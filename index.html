@@ -3764,12 +3764,14 @@ function saveLeagueMembershipCloud(code, mode, customName){
 }
 
 function removeUserFromLeagueDoc(code){
-  if(!S.fdb || !S.uid || !code) return;
+  if(!S.fdb || !S.uid || !code) return Promise.resolve();
   var patch = {
     members: firebase.firestore.FieldValue.arrayRemove(S.uid)
   };
   patch["memberProfiles." + S.uid] = firebase.firestore.FieldValue.delete();
-  S.fdb.collection("leagues").doc(code).update(patch).catch(function(){});
+  return S.fdb.collection("leagues").doc(code).set(patch, { merge: true }).catch(function(e){
+    console.warn("Firestore league leave sync failed:", e);
+  });
 }
 
 function leaveLeague(c){
@@ -3791,7 +3793,6 @@ function leaveLeague(c){
     render();
   }, {danger:true, confirmText:"Quitter"});
 }
-
 
 function createLeague(){
   var nameEl = document.getElementById("lgn");
