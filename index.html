@@ -5055,11 +5055,20 @@ function removeUserFromLeagueDoc(code){
   var uid = (typeof S !== "undefined" && S.uid) || (window.firebase && firebase.auth && firebase.auth().currentUser && firebase.auth().currentUser.uid) || "";
   var fdb = (typeof S !== "undefined" && S.fdb) || (window.firebase && firebase.firestore ? firebase.firestore() : null);
   if(!fdb || !uid || !code) return Promise.resolve();
-  var patch = {
-    members: firebase.firestore.FieldValue.arrayRemove(uid)
-  };
-  patch["memberProfiles." + uid] = firebase.firestore.FieldValue.delete();
-  return fdb.collection("leagues").doc(code).set(patch, { merge: true }).catch(function(e){
+  var ref = fdb.collection("leagues").doc(code);
+  return ref.get().then(function(doc){
+    if(!doc || !doc.exists) return;
+    var data = doc.data() || {};
+    var nextMembers = Array.isArray(data.members)
+      ? data.members.filter(function(id){ return id !== uid; })
+      : [];
+    var nextProfiles = Object.assign({}, data.memberProfiles || {});
+    delete nextProfiles[uid];
+    return ref.update({
+      members: nextMembers,
+      memberProfiles: nextProfiles
+    });
+  }).catch(function(e){
     console.warn("Firestore league leave sync failed:", e);
   });
 }
