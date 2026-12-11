@@ -3763,41 +3763,6 @@ function saveLeagueMembershipCloud(code, mode, customName){
   });
 }
 
-function removeUserFromLeagueDoc(code){
-  if(!S.fdb || !S.uid || !code) return Promise.resolve();
-  var patch = {
-    members: firebase.firestore.FieldValue.arrayRemove(S.uid)
-  };
-  patch["memberProfiles." + S.uid] = firebase.firestore.FieldValue.delete();
-  return S.fdb.collection("leagues").doc(code).set(patch, { merge: true }).catch(function(e){
-    console.warn("Firestore league leave sync failed:", e);
-  });
-}
-
-function leaveLeague(c){
-  bellyConfirm("Quitter la ligue « "+leagueLabel(c)+" » ?", function(){
-    var i=S.leagues.indexOf(c);if(i>-1)S.leagues.splice(i,1);
-    if(S.unsubs[c]){try{S.unsubs[c]()}catch(e){}delete S.unsubs[c]}
-    delete S.priv[c];
-    if(S.leagueNames&&S.leagueNames[c])delete S.leagueNames[c];
-    if(S.leaguePhotos&&S.leaguePhotos[c])delete S.leaguePhotos[c];
-    if(S.leagueNotifs&&S.leagueNotifs[c])delete S.leagueNotifs[c];
-    if(S.leagueMeta&&S.leagueMeta[c]){
-      var m = S.leagueMeta[c];
-      if(Array.isArray(m.members)) m.members = m.members.filter(function(uid){ return uid !== S.uid; });
-      if(m.memberProfiles && S.uid) delete m.memberProfiles[S.uid];
-      delete S.leagueMeta[c];
-    }
-    if(S.form&&S.form.tls)S.form.tls=S.form.tls.filter(function(x){return x!==c});
-    if(S.league===c)S.league=S.leagues[0]||"";
-    S.leagueOpen=false;
-    save();
-    saveLeagueMembershipCloud(c, "leave");
-    removeUserFromLeagueDoc(c);
-    if(typeof logEventFB === "function"){ logEventFB("leave_league", {code: c}); }
-    render();
-  }, {danger:true, confirmText:"Quitter"});
-}
 
 function createLeague(){
   var nameEl = document.getElementById("lgn");
@@ -5086,28 +5051,79 @@ trash:'<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 
 function lgi(k){return '<svg class="lgx-svg" viewBox="0 0 24 24">'+LGI[k]+'</svg>'}
 function lgIni(s){return esc((s||"?").charAt(0).toUpperCase())}
 
+function removeUserFromLeagueDoc(code){
+  if(!S.fdb || !S.uid || !code) return Promise.resolve();
+  var patch = {
+    members: firebase.firestore.FieldValue.arrayRemove(S.uid)
+  };
+  patch["memberProfiles." + S.uid] = firebase.firestore.FieldValue.delete();
+  return S.fdb.collection("leagues").doc(code).update(patch).catch(function(e){
+    console.warn("Firestore league leave sync failed:", e);
+  });
+}
+
+function leaveLeague(c){
+  bellyConfirm("Quitter la ligue « "+leagueLabel(c)+" » ?", function(){
+    var i=S.leagues.indexOf(c);if(i>-1)S.leagues.splice(i,1);
+    if(S.unsubs[c]){try{S.unsubs[c]()}catch(e){}delete S.unsubs[c]}
+    delete S.priv[c];
+    if(S.leagueNames&&S.leagueNames[c])delete S.leagueNames[c];
+    if(S.leaguePhotos&&S.leaguePhotos[c])delete S.leaguePhotos[c];
+    if(S.leagueNotifs&&S.leagueNotifs[c])delete S.leagueNotifs[c];
+    if(S.leagueMeta&&S.leagueMeta[c])delete S.leagueMeta[c];
+    if(S.form&&S.form.tls)S.form.tls=S.form.tls.filter(function(x){return x!==c});
+    if(S.league===c)S.league=S.leagues[0]||"";
+    S.leagueOpen=false;
+    save();
+    saveLeagueMembershipCloud(c, "leave");
+    removeUserFromLeagueDoc(c);
+    if(typeof logEventFB === "function"){ logEventFB("leave_league", {code: c}); }
+    render();
+  }, {danger:true, confirmText:"Quitter"});
+}
+
 function lgMembers(c){
   var map={};
   var meta=getLeagueMeta(c);
-  if(meta.memberProfiles && typeof meta.memberProfiles === "object"){
+  var hasMembersList = Array.isArray(meta.members);
+  var allowed = {};
+
+  if(hasMembersList){
+    meta.members.forEach(function(uid){
+      if(!uid || isB(uid)) return;
+      allowed[uid] = true;
+      var mp = (meta.memberProfiles && meta.memberProfiles[uid]) || {};
+      map[uid] = {
+        uid: uid,
+        pseudo: mp.pseudo || (uid === S.uid && S.pseudo ? S.pseudo : "Membre"),
+        col: mp.col || (uid === S.uid && S.col ? S.col : hashColor(String(uid)))
+      };
+    });
+  } else if(meta.memberProfiles && typeof meta.memberProfiles === "object"){
     Object.keys(meta.memberProfiles).forEach(function(uid){
       if(!uid || isB(uid)) return;
+      allowed[uid] = true;
       var mp = meta.memberProfiles[uid] || {};
-      map[uid] = {uid: uid, pseudo: mp.pseudo || "Membre", col: mp.col || hashColor(String(uid))};
+      map[uid] = {
+        uid: uid,
+        pseudo: mp.pseudo || "Membre",
+        col: mp.col || hashColor(String(uid))
+      };
     });
   }
-  if(Array.isArray(meta.members)){
-    meta.members.forEach(function(uid){
-      if(!uid || isB(uid) || map[uid]) return;
-      map[uid] = {uid: uid, pseudo: "Membre", col: hashColor(String(uid))};
-    });
+
+  if(!hasMembersList && S.uid && !isB(S.uid) && S.leagues.indexOf(c) > -1){
+    allowed[S.uid] = true;
+    map[S.uid] = {uid: S.uid, pseudo: S.pseudo || "Moi", col: S.col || hashColor(String(S.uid))};
   }
-  if(S.uid)map[S.uid]={uid:S.uid,pseudo:S.pseudo||"Moi",col:S.col||hashColor(String(S.uid))};
+
   lrev(c).forEach(function(x){
-    if(!x.uid||isB(x.uid))return;
-    if(!map[x.uid])map[x.uid]={uid:x.uid,pseudo:x.pseudo||"Membre",col:x.col||colOf(x)};
+    if(!x.uid || isB(x.uid)) return;
+    if(Object.keys(allowed).length > 0 && !allowed[x.uid]) return;
+    if(!map[x.uid]) map[x.uid] = {uid: x.uid, pseudo: x.pseudo || "Membre", col: x.col || colOf(x)};
     else if(x.pseudo) map[x.uid].pseudo = x.pseudo;
   });
+
   return Object.keys(map).map(function(k){return map[k]});
 }
 function lgStack(list,max){
