@@ -5051,6 +5051,47 @@ trash:'<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 
 function lgi(k){return '<svg class="lgx-svg" viewBox="0 0 24 24">'+LGI[k]+'</svg>'}
 function lgIni(s){return esc((s||"?").charAt(0).toUpperCase())}
 
+function cleanupEmptyLeague(fdb, code){
+  if(!fdb || !code) return Promise.resolve();
+  var leagueRef = fdb.collection("leagues").doc(code);
+
+  var delSubReviews = leagueRef.collection("reviews").get().then(function(q){
+    if(!q || q.empty) return;
+    var batch = fdb.batch();
+    q.forEach(function(d){ batch.delete(d.ref); });
+    return batch.commit();
+  }).catch(function(e){
+    console.warn("Sub-reviews cleanup failed:", e);
+  });
+
+  var delRootLeagueReviews = fdb.collection("reviews").get().then(function(q){
+    if(!q || q.empty) return;
+    var batch = fdb.batch();
+    var ops = 0;
+    q.forEach(function(d){
+      var x = d.data() || {};
+      var list = Array.isArray(x.leagues) ? x.leagues.slice() : (x.league ? [x.league] : (x.lg ? [x.lg] : []));
+      if(list.indexOf(code) < 0) return;
+      var remaining = list.filter(function(item){ return item !== code; });
+      if(remaining.length === 0){
+        batch.delete(d.ref);
+      } else if(Array.isArray(x.leagues)){
+        batch.update(d.ref, { leagues: remaining });
+      } else {
+        batch.update(d.ref, { league: remaining[0] });
+      }
+      ops++;
+    });
+    if(ops > 0) return batch.commit();
+  }).catch(function(e){
+    console.warn("Root reviews cleanup failed:", e);
+  });
+
+  return Promise.all([delSubReviews, delRootLeagueReviews]).then(function(){
+    return leagueRef.delete();
+  });
+}
+
 function removeUserFromLeagueDoc(code){
   var uid = (typeof S !== "undefined" && S.uid) || (window.firebase && firebase.auth && firebase.auth().currentUser && firebase.auth().currentUser.uid) || "";
   var fdb = (typeof S !== "undefined" && S.fdb) || (window.firebase && firebase.firestore ? firebase.firestore() : null);
@@ -5062,6 +5103,9 @@ function removeUserFromLeagueDoc(code){
     var nextMembers = Array.isArray(data.members)
       ? data.members.filter(function(id){ return id !== uid; })
       : [];
+    if(nextMembers.length === 0){
+      return cleanupEmptyLeague(fdb, code);
+    }
     var nextProfiles = Object.assign({}, data.memberProfiles || {});
     delete nextProfiles[uid];
     return ref.update({
@@ -5072,7 +5116,6 @@ function removeUserFromLeagueDoc(code){
     console.warn("Firestore league leave sync failed:", e);
   });
 }
-
 function leaveLeague(c){
   bellyConfirm("Quitter la ligue « "+leagueLabel(c)+" » ?", function(){
     var i=S.leagues.indexOf(c);if(i>-1)S.leagues.splice(i,1);
