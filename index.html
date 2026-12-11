@@ -4775,8 +4775,8 @@ function subL(){
         if(d.coverPhoto) S.leaguePhotos[c] = d.coverPhoto;
         else delete S.leaguePhotos[c];
         setLeagueMeta(c, d);
-        if(S.uid && (!Array.isArray(d.members) || d.members.indexOf(S.uid) < 0)){
-          syncUserInLeagueDoc(c);
+        if(S.uid && S.leagues.indexOf(c) > -1 && (!Array.isArray(d.members) || d.members.indexOf(S.uid) < 0)){
+           syncUserInLeagueDoc(c);
         }
         ls("lr_league_names", JSON.stringify(S.leagueNames || {}));
         ls("lr_league_meta", JSON.stringify(S.leagueMeta || {}));
