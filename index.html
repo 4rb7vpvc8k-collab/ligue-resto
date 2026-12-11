@@ -5052,12 +5052,14 @@ function lgi(k){return '<svg class="lgx-svg" viewBox="0 0 24 24">'+LGI[k]+'</svg
 function lgIni(s){return esc((s||"?").charAt(0).toUpperCase())}
 
 function removeUserFromLeagueDoc(code){
-  if(!S.fdb || !S.uid || !code) return Promise.resolve();
+  var uid = (typeof S !== "undefined" && S.uid) || (window.firebase && firebase.auth && firebase.auth().currentUser && firebase.auth().currentUser.uid) || "";
+  var fdb = (typeof S !== "undefined" && S.fdb) || (window.firebase && firebase.firestore ? firebase.firestore() : null);
+  if(!fdb || !uid || !code) return Promise.resolve();
   var patch = {
-    members: firebase.firestore.FieldValue.arrayRemove(S.uid)
+    members: firebase.firestore.FieldValue.arrayRemove(uid)
   };
-  patch["memberProfiles." + S.uid] = firebase.firestore.FieldValue.delete();
-  return S.fdb.collection("leagues").doc(code).update(patch).catch(function(e){
+  patch["memberProfiles." + uid] = firebase.firestore.FieldValue.delete();
+  return fdb.collection("leagues").doc(code).set(patch, { merge: true }).catch(function(e){
     console.warn("Firestore league leave sync failed:", e);
   });
 }
@@ -5081,7 +5083,6 @@ function leaveLeague(c){
     render();
   }, {danger:true, confirmText:"Quitter"});
 }
-
 function lgMembers(c){
   var map={};
   var meta=getLeagueMeta(c);
