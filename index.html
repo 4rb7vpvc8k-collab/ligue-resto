@@ -3782,7 +3782,12 @@ function leaveLeague(c){
     if(S.leagueNames&&S.leagueNames[c])delete S.leagueNames[c];
     if(S.leaguePhotos&&S.leaguePhotos[c])delete S.leaguePhotos[c];
     if(S.leagueNotifs&&S.leagueNotifs[c])delete S.leagueNotifs[c];
-    if(S.leagueMeta&&S.leagueMeta[c])delete S.leagueMeta[c];
+    if(S.leagueMeta&&S.leagueMeta[c]){
+      var m = S.leagueMeta[c];
+      if(Array.isArray(m.members)) m.members = m.members.filter(function(uid){ return uid !== S.uid; });
+      if(m.memberProfiles && S.uid) delete m.memberProfiles[S.uid];
+      delete S.leagueMeta[c];
+    }
     if(S.form&&S.form.tls)S.form.tls=S.form.tls.filter(function(x){return x!==c});
     if(S.league===c)S.league=S.leagues[0]||"";
     S.leagueOpen=false;
@@ -3793,6 +3798,7 @@ function leaveLeague(c){
     render();
   }, {danger:true, confirmText:"Quitter"});
 }
+
 function createLeague(){
   var nameEl = document.getElementById("lgn");
   var customName = nameEl ? nameEl.value.trim().slice(0, 40) : "";
