@@ -4141,8 +4141,7 @@ function isFollower(uid){return (S.followers||[]).some(function(f){return f.uid=
 function isMutualFriend(uid){return hasFriend(uid) && isFollower(uid)}
 
 function addFriend(uid,pseudo){
-  if (!blockGuest("Connectez-vous pour ...")) return;  if(!uid || uid === S.uid) return;
-  if(!hasFriend(uid)){
+  if (!blockGuest("Connectez-vous pour suivre un membre.")) return; if(!uid || uid === S.uid) return;  if(!hasFriend(uid)){
     S.friends.push({uid:uid,pseudo:pseudo||"Utilisateur"});
     save();
     if(typeof logEventFB === "function"){ logEventFB("follow_user", {targetUid: uid, targetPseudo: pseudo || "Utilisateur"}); }
@@ -4999,15 +4998,24 @@ function isRealAccount(){
 function blockGuest(msg){
   if (isRealAccount()) return true;
   var text = msg || "Connectez-vous pour effectuer cette action.";
-  if (typeof window.bellyAlert === "function") {
-    try { window.bellyAlert(text); return false; } catch (_) {}
-  }
-  alert(text);
+  var old = document.getElementById("belly-guest-modal");
+  if (old) old.remove();
+  var wrap = document.createElement("div");
+  wrap.id = "belly-guest-modal";
+  wrap.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px";
+  wrap.innerHTML =
+    '<div style="background:#FBF7EE;color:#192A3A;border-radius:20px;padding:22px 20px;max-width:340px;width:100%;box-shadow:0 18px 42px rgba(0,0,0,.28)">' +
+      '<div style="display:inline-block;background:#E7B941;color:#192A3A;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;margin-bottom:12px">Connexion requise</div>' +
+      '<div style="font-size:16px;font-weight:600;line-height:1.4;margin-bottom:18px">' + esc(String(text)) + '</div>' +
+      '<button type="button" id="belly-guest-ok" style="width:100%;padding:12px 16px;border:none;border-radius:12px;background:#E7B941;color:#192A3A;font-size:15px;font-weight:700;cursor:pointer">Compris</button>' +
+    '</div>';
+  document.body.appendChild(wrap);
+  document.getElementById("belly-guest-ok").onclick = function(){ wrap.remove(); };
+  wrap.onclick = function(ev){ if (ev.target === wrap) wrap.remove(); };
   return false;
 }
 function openNoteSheet(){
-  if (!blockGuest("Connectez-vous pour ...")) return;
-  S.noteOpen = true;
+  if (!blockGuest("Connectez-vous pour noter un restaurant.")) return;  S.noteOpen = true;
   S.prevTab = S.tab;
   if(!S.form) S.form = {note:0, avis:"", mode:"place", st:[], vis:"pub", tls:S.league?[S.league]:[], cat:"trad_low", cuisine:""};
   S.form.place = null;
