@@ -6231,7 +6231,6 @@ function linkGoogleAccount(){
     if (typeof authErr === "function") authErr(err);
   });
 }
-
 function submitPasswordChange(){
   var u = firebase.auth().currentUser;
   var errEl = document.getElementById("pw-chg-err");
@@ -6265,23 +6264,35 @@ function submitPasswordChange(){
     showPwErr("La confirmation ne correspond pas au nouveau mot de passe.");
     return;
   }
+  if (newPw === curPw) {
+    showPwErr("Le nouveau mot de passe doit être différent de l'ancien.");
+    return;
+  }
 
   var cred = firebase.auth.EmailAuthProvider.credential(u.email, curPw);
   u.reauthenticateWithCredential(cred).then(function(){
     return u.updatePassword(newPw);
-    }).then(function(){
-      S._pwDrawer = false;
-      render();
-      var doneMsg = "Mot de passe changé avec succès 😉";
-      setTimeout(function(){
-        if (typeof window.bellyAlert === "function") {
-          window.bellyAlert(doneMsg);
-        } else if (typeof window._origAlert === "function") {
-          window._origAlert(doneMsg);
-        } else {
-          alert(doneMsg);
-        }
-      }, 60);
+  }).then(function(){
+    S._pwDrawer = false;
+    render();
+    var doneMsg = "Mot de passe changé avec succès 😉";
+    setTimeout(function(){
+      if (typeof window.bellyAlert === "function") {
+        try { window.bellyAlert(doneMsg); return; } catch (_) {}
+      }
+      if (typeof window._origAlert === "function") {
+        window._origAlert(doneMsg);
+        return;
+      }
+      var old = document.getElementById("belly-pw-toast");
+      if (old) old.remove();
+      var box = document.createElement("div");
+      box.id = "belly-pw-toast";
+      box.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2000;background:#192A3A;color:#fff;padding:12px 18px;border-radius:14px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.22)";
+      box.textContent = doneMsg;
+      document.body.appendChild(box);
+      setTimeout(function(){ if (box && box.parentNode) box.remove(); }, 3000);
+    }, 60);
   }).catch(function(err){
     var c = (err && err.code) || "";
     if (c === "auth/wrong-password" || c === "auth/invalid-credential") {
