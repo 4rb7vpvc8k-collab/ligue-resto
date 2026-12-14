@@ -3771,7 +3771,8 @@ function saveLeagueMembershipCloud(code, mode, customName){
 
 
 function createLeague(){
-  if(!bellyGuestAlert("Connectez-vous pour créer une ligue.")) return;  var nameEl = document.getElementById("lgn");
+  if(!bellyGuestAlert("Connectez-vous pour créer une ligue.")) return;
+  var nameEl = document.getElementById("lgn");
   var customName = nameEl ? nameEl.value.trim().slice(0, 40) : "";
   var lgTitle = customName ? " « " + customName + " »" : "";
   var vis = bellyGetLeagueVis();
@@ -3791,7 +3792,7 @@ function createLeague(){
     });
     closeSheet();
     pick(fallbackCode);
-    var doneMsg = "Ligue" + lgTitle + " créée avec succès 😉 ! Code : " + code;
+    var doneMsg = "Ligue" + lgTitle + " créée avec succès 😉 ! Code : " + fallbackCode;
     var old = document.getElementById("belly-league-done-modal");
     if (old) old.remove();
     var wrap = document.createElement("div");
@@ -3805,7 +3806,9 @@ function createLeague(){
       '</div>';
     document.body.appendChild(wrap);
     document.getElementById("belly-league-done-ok").onclick = function(){ wrap.remove(); };
-    wrap.onclick = function(ev){ if (ev.target === wrap) wrap.remove(); };  }
+    wrap.onclick = function(ev){ if (ev.target === wrap) wrap.remove(); };
+    return;
+  }
   function tryGenerate(attempts){
     if(attempts <= 0){ bellyAlert("Impossible de générer un code unique, réessaie."); return; }
     var code = genUniqueLeagueCode();
@@ -3832,7 +3835,6 @@ function createLeague(){
         if(typeof logEventFB === "function"){ logEventFB("create_league", {code: code, name: customName || "", vis: vis}); }
         closeSheet();
         pick(code);
-      }).catch(function(){
         var doneMsg = "Ligue" + lgTitle + " créée avec succès 😉 ! Code : " + code;
         var old = document.getElementById("belly-league-done-modal");
         if (old) old.remove();
@@ -3841,20 +3843,22 @@ function createLeague(){
         wrap.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px";
         wrap.innerHTML =
           '<div style="background:#FBF7EE;color:#192A3A;border-radius:20px;padding:22px 20px;max-width:340px;width:100%;box-shadow:0 18px 42px rgba(0,0,0,.28)">' +
-             '<div style="display:inline-block;background:#E7B941;color:#192A3A;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;margin-bottom:12px">Ligue créée</div>' +
-             '<div style="font-size:16px;font-weight:600;line-height:1.4;margin-bottom:18px">' + esc(doneMsg) + '</div>' +
-             '<button type="button" id="belly-league-done-ok" style="width:100%;padding:12px 16px;border:none;border-radius:12px;background:#E7B941;color:#192A3A;font-size:15px;font-weight:700;cursor:pointer">Compris</button>' +
+            '<div style="display:inline-block;background:#E7B941;color:#192A3A;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;margin-bottom:12px">Ligue créée</div>' +
+            '<div style="font-size:16px;font-weight:600;line-height:1.4;margin-bottom:18px">' + esc(doneMsg) + '</div>' +
+            '<button type="button" id="belly-league-done-ok" style="width:100%;padding:12px 16px;border:none;border-radius:12px;background:#E7B941;color:#192A3A;font-size:15px;font-weight:700;cursor:pointer">Compris</button>' +
           '</div>';
         document.body.appendChild(wrap);
         document.getElementById("belly-league-done-ok").onclick = function(){ wrap.remove(); };
         wrap.onclick = function(ev){ if (ev.target === wrap) wrap.remove(); };
+      }).catch(function(){
+        bellyAlert("Création impossible pour le moment.");
+      });
     }).catch(function(){
       bellyAlert("Erreur de connexion.");
     });
   }
   tryGenerate(5);
 }
-
 
 function join(){
   if(!bellyGuestAlert("Connectez-vous pour rejoindre une ligue.")) return;
