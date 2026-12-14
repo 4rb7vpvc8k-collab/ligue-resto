@@ -6275,24 +6275,23 @@ function submitPasswordChange(){
   }).then(function(){
     S._pwDrawer = false;
     render();
-    var doneMsg = "Mot de passe changé avec succès 😉";
     setTimeout(function(){
-      if (typeof window.bellyAlert === "function") {
-        try { window.bellyAlert(doneMsg); return; } catch (_) {}
-      }
-      if (typeof window._origAlert === "function") {
-        window._origAlert(doneMsg);
-        return;
-      }
-      var old = document.getElementById("belly-pw-toast");
+      var old = document.getElementById("belly-pw-done-modal");
       if (old) old.remove();
-      var box = document.createElement("div");
-      box.id = "belly-pw-toast";
-      box.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2000;background:#192A3A;color:#fff;padding:12px 18px;border-radius:14px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.22)";
-      box.textContent = doneMsg;
-      document.body.appendChild(box);
-      setTimeout(function(){ if (box && box.parentNode) box.remove(); }, 3000);
-    }, 60);
+      var ov = document.createElement("div");
+      ov.id = "belly-pw-done-modal";
+      ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px";
+      ov.innerHTML =
+        '<div style="background:#fff;color:#192A3A;border-radius:18px;padding:22px 20px;max-width:340px;width:100%;text-align:center;box-shadow:0 16px 40px rgba(0,0,0,.28)">' +
+          '<div style="font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;opacity:.55;margin-bottom:8px">Belly</div>' +
+          '<div style="font-size:16px;font-weight:700;line-height:1.4;margin-bottom:18px">Mot de passe changé avec succès 😉</div>' +
+          '<button type="button" id="belly-pw-done-ok" style="width:100%;padding:11px 16px;border:none;border-radius:12px;background:#192A3A;color:#fff;font-size:14px;font-weight:700;cursor:pointer">Compris</button>' +
+        '</div>';
+      document.body.appendChild(ov);
+      document.getElementById("belly-pw-done-ok").onclick = function(){ ov.remove(); };
+      ov.onclick = function(ev){ if (ev.target === ov) ov.remove(); };
+    }, 100);
+  })
   }).catch(function(err){
     var c = (err && err.code) || "";
     if (c === "auth/wrong-password" || c === "auth/invalid-credential") {
