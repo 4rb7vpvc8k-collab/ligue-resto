@@ -6291,7 +6291,6 @@ function submitPasswordChange(){
       document.getElementById("belly-pw-done-ok").onclick = function(){ ov.remove(); };
       ov.onclick = function(ev){ if (ev.target === ov) ov.remove(); };
     }, 100);
-  })
   }).catch(function(err){
     var c = (err && err.code) || "";
     if (c === "auth/wrong-password" || c === "auth/invalid-credential") {
