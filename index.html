@@ -6317,6 +6317,7 @@ function submitPasswordChange(){
   var errEl = document.getElementById("pw-chg-err");
   function showPwErr(m){
     if (errEl) { errEl.textContent = m; errEl.style.display = "block"; }
+    else if (typeof window.bellyAlert === "function") window.bellyAlert(m);
     else alert(m);
   }
   if (errEl) { errEl.textContent = ""; errEl.style.display = "none"; }
@@ -6349,10 +6350,14 @@ function submitPasswordChange(){
   u.reauthenticateWithCredential(cred).then(function(){
     return u.updatePassword(newPw);
   }).then(function(){
-    S._pwOpen = false;
+    S._pwDrawer = false;
     render();
-    if (typeof bellyAlert === "function") bellyAlert("Mot de passe mis à jour ✅");
-    else alert("Mot de passe mis à jour ✅");
+    var doneMsg = "Mot de passe changé avec succès 😉";
+    if (typeof window.bellyAlert === "function") {
+      window.bellyAlert(doneMsg);
+    } else {
+      alert(doneMsg);
+    }
   }).catch(function(err){
     var c = (err && err.code) || "";
     if (c === "auth/wrong-password" || c === "auth/invalid-credential") {
