@@ -2024,7 +2024,7 @@ function save(){
   ls("lr_private", S.isPrivate ? "1" : "0");
   ls("lr_recent_searches", JSON.stringify(S.recentSearches || []));
 
-  if(S.user && S.fdb){
+  if(S.user && !S.user.isAnonymous && !S.guest && S.fdb){
     S.fdb.collection("profiles").doc(S.user.uid).set({
       pseudo: S.pseudo || "",
       isAnonymous: !!S.user.isAnonymous,
@@ -2106,6 +2106,7 @@ function lockIconHTML(){
 }
 
 function syncUserInLeagueDoc(code){
+  if (!S.user || S.user.isAnonymous || !S.fdb || !S.uid || !code) return;
   if(!S.fdb || !S.uid || !code) return;
   var ref = S.fdb.collection("leagues").doc(code);
   ref.get().then(function(doc){
@@ -2234,6 +2235,7 @@ function clearJoinParam(){
   } catch(e){}
 }
 function processPendingJoin(){
+  if (!blockGuest("Connectez-vous pour ...")) return;
   var code = S.pendingJoin;
   if(!code || !S.fdb) return;
   if(route() !== "app") return;
@@ -2521,7 +2523,7 @@ function closeSheet(){
 
 function rep(i){var x=S.rx=S.rvl[i];closeSheet();if(!x||!S.fdb)return;
 document.getElementById("sheet").innerHTML='<div class="ov" onclick="closeSheet()"><div class="ovb" onclick="event.stopPropagation()"><div class="resto" style="margin-bottom:12px">'+ICONS.flag+' Signaler l\'avis</div>'+REASONS.map(function(r,idx){return '<button class="btn alt" style="margin-bottom:8px" onclick="confirmRep('+idx+')">'+esc(r)+'</button>'}).join("")+'<button class="back" onclick="closeSheet()">Annuler</button></div></div>'}
-function confirmRep(k){if(!requireAccount("Connectez-vous pour signaler un avis.")) return; var x=S.rx;closeSheet();if(!x||!S.fdb||!S.user)return;var rid=ridOf(x),u=S.user.uid;
+function confirmRep(k){if (!blockGuest("Connectez-vous pour ...")) return; var x=S.rx;closeSheet();if(!x||!S.fdb||!S.user)return;var rid=ridOf(x),u=S.user.uid;
 S.fdb.collection("reports").doc(u+"__"+rid).set({rid:rid,path:x._p?"leagues/"+x._lg+"/reviews/"+x._id:"reviews/"+x._id,reporter:u,reviewUid:x.uid,reason:REASONS[k],resto:x.resto,avis:x.avis||"",ts:Date.now()})
 .then(function(){return S.fdb.collection("flags").doc(rid).set({by:firebase.firestore.FieldValue.arrayUnion(u)},{merge:true})})
 .then(function(){if(typeof logEventFB === "function"){ logEventFB("flag_review", {rid: rid, reason: REASONS[k] || "", resto: x.resto || ""}); }alert("Merci, l’avis a été signalé.")}).catch(function(){alert("Déjà signalé ou échec.")})}
@@ -3781,6 +3783,7 @@ function saveLeagueMembershipCloud(code, mode, customName){
 
 
 function createLeague(){
+  if (!blockGuest("Connectez-vous pour ...")) return;
   var nameEl = document.getElementById("lgn");
   var customName = nameEl ? nameEl.value.trim().slice(0, 40) : "";
   var vis = bellyGetLeagueVis();
@@ -3843,6 +3846,7 @@ function createLeague(){
 
 
 function join(){
+  if (!blockGuest("Connectez-vous pour ...")) return;
   var inp = document.getElementById("lg");
   var raw = inp ? inp.value.trim() : "";
   var l = raw;
@@ -4139,8 +4143,7 @@ function isFollower(uid){return (S.followers||[]).some(function(f){return f.uid=
 function isMutualFriend(uid){return hasFriend(uid) && isFollower(uid)}
 
 function addFriend(uid,pseudo){
-  if(!requireAccount("Connectez-vous pour ajouter un ami.")) return;
-  if(!uid || uid === S.uid) return;
+  if (!blockGuest("Connectez-vous pour ...")) return;  if(!uid || uid === S.uid) return;
   if(!hasFriend(uid)){
     S.friends.push({uid:uid,pseudo:pseudo||"Utilisateur"});
     save();
@@ -4991,8 +4994,21 @@ function saveRecentSearch(term){
   try { localStorage.setItem("lr_recent_searches", JSON.stringify(S.recentSearches)); } catch(e){}
   save();
 }
+function isRealAccount(){
+  return !!(S.user && !S.user.isAnonymous && !S.guest);
+}
 
+function blockGuest(msg){
+  if (isRealAccount()) return true;
+  var text = msg || "Connectez-vous pour effectuer cette action.";
+  if (typeof window.bellyAlert === "function") {
+    try { window.bellyAlert(text); return false; } catch (_) {}
+  }
+  alert(text);
+  return false;
+}
 function openNoteSheet(){
+  if (!blockGuest("Connectez-vous pour ...")) return;
   S.noteOpen = true;
   S.prevTab = S.tab;
   if(!S.form) S.form = {note:0, avis:"", mode:"place", st:[], vis:"pub", tls:S.league?[S.league]:[], cat:"trad_low", cuisine:""};
