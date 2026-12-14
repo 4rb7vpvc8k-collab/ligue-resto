@@ -6151,7 +6151,7 @@ function pfSettings(){
       : '<div class="pf-set"><button class="link" onclick="linkGoogleAccount()">Relier mon compte Google</button></div>');
     h += '<div class="pf-set"><span class="l">E-mail</span><span class="s">'+esc(S.user.email||"")+'</span></div>'+
        '<div class="pf-set"><button class="link" onclick="logout()">Se déconnecter</button></div>'+
-       '<div class="pf-set"><button class="link red" onclick="delAcc()">Supprimer mon compte</button></div>'
+       '<div class="pf-set"><button class="link red" onclick="delAcc()">Supprimer mon compte</button></div>'+
        '<div class="pf-set"><button class="link" onclick="requestPasswordResetFromProfile()">Mot de passe (vérifier / réinitialiser)</button></div>';
   } else {
   h += '<div class="pf-set"><button class="link" onclick="S.guest=false;render()">Se connecter / S’inscrire</button></div>';
@@ -6203,6 +6203,71 @@ function requestPasswordResetFromProfile(){
     alert("E-mail de réinitialisation envoyé à " + email + " ✉️");
   }).catch(function(err){
     if (typeof authErr === "function") authErr(err);
+  });
+}
+var _sessionPwPlain = "";
+var _sessionPwVisible = false;
+
+function togglePasswordVisibilitySecure(){
+  var u = firebase.auth().currentUser;
+  if (!u || u.isAnonymous || !u.email) {
+    alert("Aucun mot de passe e-mail disponible sur ce compte.");
+    return;
+  }
+  if (_sessionPwVisible) {
+    _sessionPwVisible = false;
+    render();
+    return;
+  }
+  var entered = prompt("Sécurité : saisis ton mot de passe actuel pour le vérifier :");
+  if (!entered) return;
+  var cred = firebase.auth.EmailAuthProvider.credential(u.email, entered);
+  u.reauthenticateWithCredential(cred).then(function(){
+    _sessionPwPlain = entered;
+    _sessionPwVisible = true;
+    render();
+  }).catch(function(){
+    _sessionPwVisible = false;
+    alert("Mot de passe incorrect.");
+  });
+}
+
+function changePasswordFromProfile(){
+  var u = firebase.auth().currentUser;
+  if (!u || u.isAnonymous || !u.email) {
+    alert("Impossible de modifier le mot de passe sur ce compte.");
+    return;
+  }
+  var currentPw = prompt("Sécurité : saisis ton mot de passe actuel :");
+  if (!currentPw) return;
+  var newPw = prompt("Entre ton nouveau mot de passe (6 caractères minimum) :");
+  if (!newPw) return;
+  if (newPw.length < 6) {
+    alert("Le nouveau mot de passe doit contenir au moins 6 caractères.");
+    return;
+  }
+  var cred = firebase.auth.EmailAuthProvider.credential(u.email, currentPw);
+  u.reauthenticateWithCredential(cred).then(function(){
+    return u.updatePassword(newPw);
+  }).then(function(){
+    _sessionPwPlain = newPw;
+    _sessionPwVisible = false;
+    render();
+    alert("Mot de passe modifié avec succès ✅");
+  }).catch(function(err){
+    if (err && (err.code === "auth/wrong-password" || err.code === "auth/invalid-credential")) {
+      alert("Mot de passe actuel incorrect.");
+      return;
+    }
+    if (err && err.code === "auth/weak-password") {
+      alert("Le nouveau mot de passe est trop court (6 caractères minimum).");
+      return;
+    }
+    if (typeof authErr === "function") {
+      authErr(err);
+    } else {
+      alert("Erreur : " + ((err && err.code) || "inconnue"));
+    }
   });
 }
 </script>
