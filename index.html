@@ -6151,7 +6151,8 @@ function pfSettings(){
       : '<div class="pf-set"><button class="link" onclick="linkGoogleAccount()">Relier mon compte Google</button></div>');
     h += '<div class="pf-set"><span class="l">E-mail</span><span class="s">'+esc(S.user.email||"")+'</span></div>'+
        '<div class="pf-set"><button class="link" onclick="logout()">Se déconnecter</button></div>'+
-       '<div class="pf-set"><button class="link red" onclick="delAcc()">Supprimer mon compte</button></div>';
+       '<div class="pf-set"><button class="link red" onclick="delAcc()">Supprimer mon compte</button></div>'
+       '<div class="pf-set"><button class="link" onclick="requestPasswordResetFromProfile()">Mot de passe (vérifier / réinitialiser)</button></div>';
   } else {
   h += '<div class="pf-set"><button class="link" onclick="S.guest=false;render()">Se connecter / S’inscrire</button></div>';
   }
@@ -6185,6 +6186,22 @@ function linkGoogleAccount(){
       render();
       return;
     }
+    if (typeof authErr === "function") authErr(err);
+  });
+}
+function requestPasswordResetFromProfile(){
+  var u = firebase.auth().currentUser;
+  var email = (u && u.email) || (S.user && S.user.email) || "";
+  if (!email) return;
+  var typed = prompt("Sécurité : confirme ton adresse e-mail pour recevoir le lien de mot de passe :");
+  if (!typed) return;
+  if (typed.trim().toLowerCase() !== email.trim().toLowerCase()) {
+    alert("L'adresse e-mail ne correspond pas à ton compte.");
+    return;
+  }
+  firebase.auth().sendPasswordResetEmail(email).then(function(){
+    alert("E-mail de réinitialisation envoyé à " + email + " ✉️");
+  }).catch(function(err){
     if (typeof authErr === "function") authErr(err);
   });
 }
