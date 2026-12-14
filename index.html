@@ -6153,6 +6153,13 @@ function pfSettings(){
        '<div class="pf-set"><button class="link" onclick="logout()">Se déconnecter</button></div>'+
        '<div class="pf-set"><button class="link red" onclick="delAcc()">Supprimer mon compte</button></div>'+
        '<div class="pf-set"><button class="link" onclick="requestPasswordResetFromProfile()">Mot de passe (vérifier / réinitialiser)</button></div>';
+    h += '<div class="pf-set">' +
+       '<span class="l">Mot de passe</span>' +
+       '<span class="s">' + (_sessionPwVisible && _sessionPwPlain ? esc(_sessionPwPlain) : '••••••••') + '</span>' +
+       '<button class="pf-btn" type="button" onclick="togglePasswordVisibilitySecure()">' + (_sessionPwVisible ? 'Masquer' : 'Voir') + '</button>' +
+     '</div>' +
+     '<div class="pf-set"><button class="link" onclick="changePasswordFromProfile()">Modifier mon mot de passe</button></div>';
+
   } else {
   h += '<div class="pf-set"><button class="link" onclick="S.guest=false;render()">Se connecter / S’inscrire</button></div>';
   }
