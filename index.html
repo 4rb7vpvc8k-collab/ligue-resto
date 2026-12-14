@@ -3773,6 +3773,7 @@ function saveLeagueMembershipCloud(code, mode, customName){
 function createLeague(){
   if(!bellyGuestAlert("Connectez-vous pour créer une ligue.")) return;  var nameEl = document.getElementById("lgn");
   var customName = nameEl ? nameEl.value.trim().slice(0, 40) : "";
+  var lgTitle = customName ? " « " + customName + " »" : "";
   var vis = bellyGetLeagueVis();
   var myProf = {};
   if(S.uid) myProf[S.uid] = {uid: S.uid, pseudo: S.pseudo || "Moi", col: S.col || hashColor(String(S.uid))};
@@ -3790,8 +3791,7 @@ function createLeague(){
     });
     closeSheet();
     pick(fallbackCode);
-    bellyAlert("Ligue créée ! Partage le code " + fallbackCode + " ou le lien d’invitation.", {code: fallbackCode});
-    return;
+    bellyAlert("Ligue" + lgTitle + " créée avec succès 😉 ! Partage le code " + fallbackCode + " ou le lien d’invitation.", {code: fallbackCode});    return;
   }
   function tryGenerate(attempts){
     if(attempts <= 0){ bellyAlert("Impossible de générer un code unique, réessaie."); return; }
@@ -3821,8 +3821,7 @@ function createLeague(){
         pick(code);
         bellyAlert("Ligue créée ! Partage le code " + code + " ou le lien d’invitation.", {code: code});
       }).catch(function(){
-        bellyAlert("Création impossible pour le moment.");
-      });
+        bellyAlert("Ligue" + lgTitle + " créée avec succès 😉 ! Partage le code " + code + " ou le lien d’invitation.", {code: code});      });
     }).catch(function(){
       bellyAlert("Erreur de connexion.");
     });
