@@ -2235,8 +2235,7 @@ function clearJoinParam(){
   } catch(e){}
 }
 function processPendingJoin(){
-  if (!blockGuest("Connectez-vous pour ...")) return;
-  var code = S.pendingJoin;
+  if(!bellyGuestAlert("Connectez-vous pour rejoindre cette ligue.")){ S.pendingJoin = ""; clearJoinParam(); return; }  var code = S.pendingJoin;
   if(!code || !S.fdb) return;
   if(route() !== "app") return;
   if(!requireAccount("Connectez-vous pour rejoindre cette ligue.")){ S.pendingJoin = ""; clearJoinParam(); return; }
@@ -2523,11 +2522,11 @@ function closeSheet(){
 
 function rep(i){var x=S.rx=S.rvl[i];closeSheet();if(!x||!S.fdb)return;
 document.getElementById("sheet").innerHTML='<div class="ov" onclick="closeSheet()"><div class="ovb" onclick="event.stopPropagation()"><div class="resto" style="margin-bottom:12px">'+ICONS.flag+' Signaler l\'avis</div>'+REASONS.map(function(r,idx){return '<button class="btn alt" style="margin-bottom:8px" onclick="confirmRep('+idx+')">'+esc(r)+'</button>'}).join("")+'<button class="back" onclick="closeSheet()">Annuler</button></div></div>'}
-function confirmRep(k){if (!blockGuest("Connectez-vous pour ...")) return; var x=S.rx;closeSheet();if(!x||!S.fdb||!S.user)return;var rid=ridOf(x),u=S.user.uid;
+function confirmRep(k){if(!bellyGuestAlert("Connectez-vous pour signaler un avis.")) return; var x=S.rx;closeSheet();if(!x||!S.fdb||!S.user)return;var rid=ridOf(x),u=S.user.uid;
 S.fdb.collection("reports").doc(u+"__"+rid).set({rid:rid,path:x._p?"leagues/"+x._lg+"/reviews/"+x._id:"reviews/"+x._id,reporter:u,reviewUid:x.uid,reason:REASONS[k],resto:x.resto,avis:x.avis||"",ts:Date.now()})
 .then(function(){return S.fdb.collection("flags").doc(rid).set({by:firebase.firestore.FieldValue.arrayUnion(u)},{merge:true})})
 .then(function(){if(typeof logEventFB === "function"){ logEventFB("flag_review", {rid: rid, reason: REASONS[k] || "", resto: x.resto || ""}); }alert("Merci, l’avis a été signalé.")}).catch(function(){alert("Déjà signalé ou échec.")})}
-function blk(i){ if(!requireAccount("Connectez-vous pour bloquer un utilisateur.")) return;var x=S.rvl[i];if(!x)return;if(!confirm("Bloquer "+(x.pseudo||"cet utilisateur")+" ?"))return;S.blocked.push({u:x.uid,n:x.pseudo||"?"});save();if(typeof logEventFB === "function"){ logEventFB("block_user", {targetUid: x.uid, targetPseudo: x.pseudo || "?"}); }render()}
+function blk(i){ if(!bellyGuestAlert("Connectez-vous pour bloquer un utilisateur.")) return;var x=S.rvl[i];if(!x)return;if(!confirm("Bloquer "+(x.pseudo||"cet utilisateur")+" ?"))return;S.blocked.push({u:x.uid,n:x.pseudo||"?"});save();if(typeof logEventFB === "function"){ logEventFB("block_user", {targetUid: x.uid, targetPseudo: x.pseudo || "?"}); }render()}
 function unblk(k){var b=S.blocked[k];S.blocked.splice(k,1);save();if(typeof logEventFB === "function"){ logEventFB("unblock_user", {targetUid: b && b.u ? b.u : "", targetPseudo: b && b.n ? b.n : ""}); }render()}
 function keyOf(p){return p.pid||("n:"+p.n.toLowerCase().trim())}
 function gmap(list){
@@ -3783,8 +3782,7 @@ function saveLeagueMembershipCloud(code, mode, customName){
 
 
 function createLeague(){
-  if (!blockGuest("Connectez-vous pour ...")) return;
-  var nameEl = document.getElementById("lgn");
+  if(!bellyGuestAlert("Connectez-vous pour créer une ligue.")) return;  var nameEl = document.getElementById("lgn");
   var customName = nameEl ? nameEl.value.trim().slice(0, 40) : "";
   var vis = bellyGetLeagueVis();
   var myProf = {};
@@ -3846,7 +3844,7 @@ function createLeague(){
 
 
 function join(){
-  if (!blockGuest("Connectez-vous pour ...")) return;
+  if(!bellyGuestAlert("Connectez-vous pour rejoindre une ligue.")) return;
   var inp = document.getElementById("lg");
   var raw = inp ? inp.value.trim() : "";
   var l = raw;
@@ -5021,6 +5019,32 @@ function openNoteSheet(){
     var inp = document.getElementById("lb-note-inp");
     if(inp) inp.focus();
   }, 60);
+}
+function isRealAccount(){
+  return !!(S.user && !S.user.isAnonymous && !S.guest);
+}
+
+function bellyGuestAlert(msg){
+  if (isRealAccount()) return true;
+  var text = msg || "Connectez-vous pour effectuer cette action.";
+  if (typeof window.bellyAlert === "function") {
+    try { window.bellyAlert(text); return false; } catch (_) {}
+  }
+  var old = document.getElementById("belly-guest-modal");
+  if (old) old.remove();
+  var wrap = document.createElement("div");
+  wrap.id = "belly-guest-modal";
+  wrap.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px";
+  wrap.innerHTML =
+    '<div style="background:#FBF7EE;color:#192A3A;border-radius:20px;padding:22px 20px;max-width:340px;width:100%;box-shadow:0 18px 42px rgba(0,0,0,.28)">' +
+      '<div style="display:inline-block;background:#E7B941;color:#192A3A;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;margin-bottom:12px">Connexion requise</div>' +
+      '<div style="font-size:16px;font-weight:600;line-height:1.4;margin-bottom:18px">' + esc(String(text)) + '</div>' +
+      '<button type="button" id="belly-guest-ok" style="width:100%;padding:12px 16px;border:none;border-radius:12px;background:#E7B941;color:#192A3A;font-size:15px;font-weight:700;cursor:pointer">Compris</button>' +
+    '</div>';
+  document.body.appendChild(wrap);
+  document.getElementById("belly-guest-ok").onclick = function(){ wrap.remove(); };
+  wrap.onclick = function(ev){ if (ev.target === wrap) wrap.remove(); };
+  return false;
 }
 function closeNoteSheet(){
   S.noteOpen = false;
