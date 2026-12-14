@@ -4679,8 +4679,15 @@ function loadv(){
     '<div>Le chef prépare la salle…</div>' +
   '</div>';
 }
+function togglePwInput(inputId, btnEl){
+  var inp = document.getElementById(inputId);
+  if (!inp) return;
+  var isPass = inp.type === "password";
+  inp.type = isPass ? "text" : "password";
+  if (btnEl) btnEl.textContent = isPass ? "🙈" : "👁";
+}
 function welcome(){var up=S.wm==="up";
-return '<div class="card strict"><div class="seg"><button class="chip '+(!up?"on":"")+'" onclick="S.wm=\'in\';render()">Connexion</button><button class="chip '+(up?"on":"")+'" onclick="S.wm=\'up\';render()">Inscription</button></div>'+(up?'<input id="wps" placeholder="Ton pseudo unique" value="'+esc(S.pseudo)+'">':'')+'<input id="wem" type="email" placeholder="E-mail"><input id="pw" type="password" placeholder="Mot de passe"><button class="btn" onclick="wSubmit()">'+(up?"Créer mon compte":"Se connecter")+'</button>'+(up?'':'<button class="back" onclick="resetPw()">Mot de passe oublié ?</button>')+'<button class="btn" type="button" onclick="loginWithGoogle()" style="margin-top:8px;background:#fff;color:#192A3A;border:1px solid #d0d7de">Continuer avec Google</button><div id="auth-err-msg" style="display:none;color:#e5484d;font-size:13px;font-weight:600;margin-top:8px;"></div></div><div style="text-align:center"><button class="back" onclick="S.guest=true;render()">Continuer sans compte</button></div>'}
+return '<div class="card strict"><div class="seg"><button class="chip '+(!up?"on":"")+'" onclick="S.wm=\'in\';render()">Connexion</button><button class="chip '+(up?"on":"")+'" onclick="S.wm=\'up\';render()">Inscription</button></div>'+(up?'<input id="wps" placeholder="Ton pseudo unique" value="'+esc(S.pseudo)+'">':'')+'<input id="wem" type="email" placeholder="E-mail"><div style="position:relative;display:flex;align-items:center"><input id="pw" type="password" placeholder="Mot de passe" style="width:100%;padding-right:40px"><button type="button" onclick="togglePwInput(\'pw\',this)" aria-label="Afficher le mot de passe" style="position:absolute;right:8px;background:none;border:none;cursor:pointer;font-size:16px;line-height:1">👁</button></div><button class="btn" onclick="wSubmit()">'+(up?"Créer mon compte":"Se connecter")+'</button>'+(up?'':'<button class="back" onclick="resetPw()">Mot de passe oublié ?</button>')+'<button class="btn" type="button" onclick="loginWithGoogle()" style="margin-top:8px;background:#fff;color:#192A3A;border:1px solid #d0d7de">Continuer avec Google</button><div id="auth-err-msg" style="display:none;color:#e5484d;font-size:13px;font-weight:600;margin-top:8px;"></div></div><div style="text-align:center"><button class="back" onclick="S.guest=true;render()">Continuer sans compte</button></div>'}
 function onb(){return '<h2>Bienvenue '+esc(S.pseudo)+' 👋</h2><div class="card strict"><div class="sub">📍 Position :</div>'+(S.loc?'<div class="sub">✅ Activée</div>':'<button class="btn" onclick="getLoc()">Activer</button>')+'<input id="odp" placeholder="Département ou ville" value="'+esc(S.dept)+'" oninput="S.dept=this.value"><button class="btn" onclick="onbDone()">Continuer</button><button class="back" onclick="S.dept=\'\';onbDone()">Passer</button></div>'}
 function geocode(q,cb){
   loadGoogleMaps(function(){
@@ -6149,17 +6156,19 @@ function pfSettings(){
     h += (typeof hasGoogleProvider === "function" && hasGoogleProvider(S.user)
       ? '<div class="pf-set"><span class="l">Google</span><span class="s">Relié ✓</span></div>'
       : '<div class="pf-set"><button class="link" onclick="linkGoogleAccount()">Relier mon compte Google</button></div>');
+    h += '<div class="pf-set"><span class="l">Mot de passe</span><button class="pf-btn" type="button" onclick="S._pwOpen=!S._pwOpen;render()">'+(S._pwOpen?'Fermer':'Modifier')+'</button></div>';
+    if (S._pwOpen) {
+      h += '<div class="pf-set col" style="gap:8px">' +
+        '<div style="position:relative;display:flex;align-items:center;width:100%"><input class="pf-in" id="pw-cur" type="password" placeholder="Mot de passe actuel" style="width:100%;padding-right:40px"><button type="button" onclick="togglePwInput(\'pw-cur\',this)" style="position:absolute;right:8px;background:none;border:none;cursor:pointer;font-size:16px">👁</button></div>' +
+        '<div style="position:relative;display:flex;align-items:center;width:100%"><input class="pf-in" id="pw-new" type="password" placeholder="Nouveau mot de passe" style="width:100%;padding-right:40px"><button type="button" onclick="togglePwInput(\'pw-new\',this)" style="position:absolute;right:8px;background:none;border:none;cursor:pointer;font-size:16px">👁</button></div>' +
+        '<div style="position:relative;display:flex;align-items:center;width:100%"><input class="pf-in" id="pw-conf" type="password" placeholder="Confirmer le mot de passe" style="width:100%;padding-right:40px"><button type="button" onclick="togglePwInput(\'pw-conf\',this)" style="position:absolute;right:8px;background:none;border:none;cursor:pointer;font-size:16px">👁</button></div>' +
+        '<div id="pw-chg-err" style="display:none;color:#e5484d;font-size:13px;font-weight:600;width:100%"></div>' +
+        '<button class="pf-btn pri" type="button" onclick="submitPasswordChange()">Enregistrer le mot de passe</button>' +
+      '</div>';
+    }
     h += '<div class="pf-set"><span class="l">E-mail</span><span class="s">'+esc(S.user.email||"")+'</span></div>'+
        '<div class="pf-set"><button class="link" onclick="logout()">Se déconnecter</button></div>'+
-       '<div class="pf-set"><button class="link red" onclick="delAcc()">Supprimer mon compte</button></div>'+
-       '<div class="pf-set"><button class="link" onclick="requestPasswordResetFromProfile()">Mot de passe (vérifier / réinitialiser)</button></div>';
-    h += '<div class="pf-set">' +
-       '<span class="l">Mot de passe</span>' +
-       '<span class="s">' + (_sessionPwVisible && _sessionPwPlain ? esc(_sessionPwPlain) : '••••••••') + '</span>' +
-       '<button class="pf-btn" type="button" onclick="togglePasswordVisibilitySecure()">' + (_sessionPwVisible ? 'Masquer' : 'Voir') + '</button>' +
-     '</div>' +
-     '<div class="pf-set"><button class="link" onclick="changePasswordFromProfile()">Modifier mon mot de passe</button></div>';
-
+       '<div class="pf-set"><button class="link red" onclick="delAcc()">Supprimer mon compte</button></div>';
   } else {
   h += '<div class="pf-set"><button class="link" onclick="S.guest=false;render()">Se connecter / S’inscrire</button></div>';
   }
@@ -6274,6 +6283,58 @@ function changePasswordFromProfile(){
       authErr(err);
     } else {
       alert("Erreur : " + ((err && err.code) || "inconnue"));
+    }
+  });
+}
+function submitPasswordChange(){
+  var u = firebase.auth().currentUser;
+  var errEl = document.getElementById("pw-chg-err");
+  function showPwErr(m){
+    if (errEl) { errEl.textContent = m; errEl.style.display = "block"; }
+    else alert(m);
+  }
+  if (errEl) { errEl.textContent = ""; errEl.style.display = "none"; }
+
+  if (!u || u.isAnonymous || !u.email) {
+    showPwErr("Impossible de modifier le mot de passe sur ce compte.");
+    return;
+  }
+  var curInp = document.getElementById("pw-cur");
+  var newInp = document.getElementById("pw-new");
+  var confInp = document.getElementById("pw-conf");
+  var curPw = curInp ? curInp.value : "";
+  var newPw = newInp ? newInp.value : "";
+  var confPw = confInp ? confInp.value : "";
+
+  if (!curPw || !newPw || !confPw) {
+    showPwErr("Remplis tous les champs.");
+    return;
+  }
+  if (newPw.length < 6) {
+    showPwErr("Le nouveau mot de passe doit contenir au moins 6 caractères.");
+    return;
+  }
+  if (newPw !== confPw) {
+    showPwErr("La confirmation ne correspond pas au nouveau mot de passe.");
+    return;
+  }
+
+  var cred = firebase.auth.EmailAuthProvider.credential(u.email, curPw);
+  u.reauthenticateWithCredential(cred).then(function(){
+    return u.updatePassword(newPw);
+  }).then(function(){
+    S._pwOpen = false;
+    render();
+    if (typeof bellyAlert === "function") bellyAlert("Mot de passe mis à jour ✅");
+    else alert("Mot de passe mis à jour ✅");
+  }).catch(function(err){
+    var c = (err && err.code) || "";
+    if (c === "auth/wrong-password" || c === "auth/invalid-credential") {
+      showPwErr("Mot de passe actuel incorrect.");
+    } else if (c === "auth/weak-password") {
+      showPwErr("Le nouveau mot de passe est trop court (6 caractères minimum).");
+    } else {
+      showPwErr("Erreur : " + (c || "inconnue"));
     }
   });
 }
