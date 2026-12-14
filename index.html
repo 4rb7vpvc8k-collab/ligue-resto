@@ -828,15 +828,6 @@ function hasAccount(){
   return !!(S.user && !S.user.isAnonymous && !S.guest);
 }
 
-function requireAccount(msg){
-  if (hasAccount()) return true;
-  var text = msg || "Connectez-vous pour effectuer cette action.";
-  if (typeof window.bellyAlert === "function") {
-    try { window.bellyAlert(text); return false; } catch (_) {}
-  }
-  alert(text);
-  return false;
-}
 function getStyleKey(cat){
   if(STYLE_CAT_MAP[cat]) return cat;
   return "trad_low";
@@ -2238,7 +2229,6 @@ function processPendingJoin(){
   if(!bellyGuestAlert("Connectez-vous pour rejoindre cette ligue.")){ S.pendingJoin = ""; clearJoinParam(); return; }  var code = S.pendingJoin;
   if(!code || !S.fdb) return;
   if(route() !== "app") return;
-  if(!requireAccount("Connectez-vous pour rejoindre cette ligue.")){ S.pendingJoin = ""; clearJoinParam(); return; }
   S.pendingJoin = "";
   clearJoinParam();
   code = String(code).trim().toUpperCase().replace(/\s+/g,"-").replace(/[/.]/g,"");
@@ -3332,8 +3322,7 @@ function place(p){
 }
 
 function openNoteWithPlace(){
-  if(!requireAccount("Connectez-vous pour noter un restaurant.")) return;
-  if(!S.sel) return;
+  if(!bellyGuest("Connectez-vous pour noter un restaurant.")) return;  if(!S.sel) return;
   var p = S.sel;
   S.form.place = p;
   S.form.cat = p.cat || getRestoCat(p.n, p.type, p.priceLunch, p.cuisine);
@@ -3786,7 +3775,6 @@ function createLeague(){
   var customName = nameEl ? nameEl.value.trim().slice(0, 40) : "";
   var vis = bellyGetLeagueVis();
   var myProf = {};
-  if(!requireAccount("Connectez-vous pour créer une ligue.")) return;
   if(S.uid) myProf[S.uid] = {uid: S.uid, pseudo: S.pseudo || "Moi", col: S.col || hashColor(String(S.uid))};
   if(!S.fdb){
     var fallbackCode = genUniqueLeagueCode();
@@ -3849,7 +3837,6 @@ function join(){
   var raw = inp ? inp.value.trim() : "";
   var l = raw;
   var m = raw.match(/[?&]join=([^&]+)/i);
-  if(!requireAccount("Connectez-vous pour rejoindre une ligue.")) return;
   if(m && m[1]){
     try { l = decodeURIComponent(m[1]); } catch(e){ l = m[1]; }
   }
