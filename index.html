@@ -6146,11 +6146,14 @@ function pfSettings(){
     '<div class="pf-set"><span class="l">Position</span>'+(S.loc?'<span class="s">Activée ✓</span>':'<button class="pf-btn" onclick="getLoc()">Activer</button>')+'</div></div>';
   h+='<div class="pf-h2">Compte</div><div class="pf-card">';
   if(acc){
-    h+='<div class="pf-set"><span class="l">E-mail</span><span class="s">'+esc(S.user.email||"")+'</span></div>'+
+    h += (typeof hasGoogleProvider === "function" && hasGoogleProvider(S.user)
+      ? '<div class="pf-set"><span class="l">Google</span><span class="s">Relié ✓</span></div>'
+      : '<div class="pf-set"><button class="link" onclick="linkGoogleAccount()">Relier mon compte Google</button></div>');
+    h += '<div class="pf-set"><span class="l">E-mail</span><span class="s">'+esc(S.user.email||"")+'</span></div>'+
        '<div class="pf-set"><button class="link" onclick="logout()">Se déconnecter</button></div>'+
        '<div class="pf-set"><button class="link red" onclick="delAcc()">Supprimer mon compte</button></div>';
   } else {
-    h+='<div class="pf-set"><button class="link" onclick="S.guest=false;render()">Se connecter / S’inscrire</button></div>';
+  h += '<div class="pf-set"><button class="link" onclick="S.guest=false;render()">Se connecter / S’inscrire</button></div>';
   }
   h+='</div>';
   if(S.blocked.length){
@@ -6159,6 +6162,31 @@ function pfSettings(){
     }).join("");
   }
   return h+'</div>';
+}
+function hasGoogleProvider(u){
+  var list = (u && u.providerData) || [];
+  return list.some(function(p){ return p && p.providerId === "google.com"; });
+}
+
+function linkGoogleAccount(){
+  var u = firebase.auth().currentUser;
+  if (!u || u.isAnonymous) return;
+  var provider = new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  u.linkWithPopup(provider).then(function(res){
+    var updatedUser = (res && res.user) || firebase.auth().currentUser || u;
+    S.user = updatedUser;
+    S.uid = updatedUser.uid;
+    render();
+    if (typeof bellyAlert === "function") bellyAlert("Compte Google relié avec succès ✅");
+  }).catch(function(err){
+    if (err && err.code === "auth/popup-closed-by-user") return;
+    if (err && err.code === "auth/provider-already-linked") {
+      render();
+      return;
+    }
+    if (typeof authErr === "function") authErr(err);
+  });
 }
 </script>
 <script>
