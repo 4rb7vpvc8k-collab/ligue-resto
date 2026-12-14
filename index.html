@@ -4112,7 +4112,7 @@ function cp(p){
 }
 function has(l,p){var k=keyOf(p);return l.some(function(x){return keyOf(x)===k})}
 function tgl(l,p){
-  if (!bellyGuest("Connectez-vous pour enregistrer ce restaurant.")) return;
+  if (!bellyGuestAlert("Connectez-vous pour enregistrer ce restaurant.")) return;
   var k=keyOf(p),i=-1;
   l.forEach(function(x,j){if(keyOf(x)===k)i=j});
   var added = false;
