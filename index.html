@@ -6236,8 +6236,7 @@ function submitPasswordChange(){
   var errEl = document.getElementById("pw-chg-err");
   function showPwErr(m){
     if (errEl) { errEl.textContent = m; errEl.style.display = "block"; }
-    else if (typeof window.bellyAlert === "function") window.bellyAlert(m);
-    else alert(m);
+    else { console.warn("[pw]", m); }
   }
   if (errEl) { errEl.textContent = ""; errEl.style.display = "none"; }
 
@@ -6275,24 +6274,20 @@ function submitPasswordChange(){
   }).then(function(){
     S._pwDrawer = false;
     render();
-    var doneMsg = "Mot de passe changé avec succès 😉";
-    setTimeout(function(){
-      if (typeof window.bellyAlert === "function") {
-        try { window.bellyAlert(doneMsg); return; } catch (_) {}
-      }
-      if (typeof window._origAlert === "function") {
-        window._origAlert(doneMsg);
-        return;
-      }
-      var old = document.getElementById("belly-pw-toast");
-      if (old) old.remove();
-      var box = document.createElement("div");
-      box.id = "belly-pw-toast";
-      box.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2000;background:#192A3A;color:#fff;padding:12px 18px;border-radius:14px;font-size:14px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.22)";
-      box.textContent = doneMsg;
-      document.body.appendChild(box);
-      setTimeout(function(){ if (box && box.parentNode) box.remove(); }, 3000);
-    }, 60);
+    var old = document.getElementById("belly-pw-alert");
+    if (old) old.remove();
+    var wrap = document.createElement("div");
+    wrap.id = "belly-pw-alert";
+    wrap.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:20px";
+    wrap.innerHTML =
+      '<div style="background:#FBF7EE;color:#192A3A;border-radius:20px;padding:22px 20px;max-width:340px;width:100%;box-shadow:0 18px 42px rgba(0,0,0,.28)">' +
+        '<div style="display:inline-block;background:#E7B941;color:#192A3A;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 10px;border-radius:999px;margin-bottom:12px">Succès</div>' +
+        '<div style="font-size:16px;font-weight:600;line-height:1.4;margin-bottom:18px">Mot de passe changé avec succès 😉</div>' +
+        '<button type="button" id="belly-pw-ok" style="width:100%;padding:12px 16px;border:none;border-radius:12px;background:#E7B941;color:#192A3A;font-size:15px;font-weight:700;cursor:pointer">Compris</button>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    document.getElementById("belly-pw-ok").onclick = function(){ wrap.remove(); };
+    wrap.onclick = function(ev){ if (ev.target === wrap) wrap.remove(); };
   }).catch(function(err){
     var c = (err && err.code) || "";
     if (c === "auth/wrong-password" || c === "auth/invalid-credential") {
