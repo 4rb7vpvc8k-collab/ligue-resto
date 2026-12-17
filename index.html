@@ -706,6 +706,26 @@ body.dark-mode .wl-form input.wl-in{border:0;background:rgba(127,127,127,.18);co
 <nav id="nav"></nav>
 <div id="sheet"></div>
 <input type="file" id="lg-photo-inp" accept="image/*" style="display:none" onchange="handleLeaguePhoto(event)">
+<div id="belly-stall-overlay" class="belly-stall-overlay" aria-hidden="true">
+  <div class="belly-stall-box">
+    <div id="belly-stall-coin"></div>
+    <div>Chargement en cours…</div>
+  </div>
+</div>
+
+<div id="belly-offline-sheet" class="belly-offline-sheet" role="dialog" aria-live="polite">
+  <div class="belly-offline-inner">
+    <div class="belly-offline-top">
+      <div class="belly-offline-brand">Belly</div>
+      <button type="button" class="belly-offline-close" id="belly-offline-x" aria-label="Fermer">✕</button>
+    </div>
+    <div class="belly-offline-txt">
+      Tu n'es pas connecté à internet. Connecte-toi à internet pour que l'application fonctionne.
+    </div>
+    <button type="button" class="belly-offline-retry" id="belly-offline-retry">Réessayer</button>
+  </div>
+</div>
+  
 <script>
 
 // Bibliothèque d'icônes SVG propres
@@ -770,26 +790,6 @@ var CUISINE_CAT_MAP={
   seafood:{label:"Fruits de mer", img:"IMG_4350.webp"}
 };
 
-<div id="belly-stall-overlay" class="belly-stall-overlay" aria-hidden="true">
-  <div class="belly-stall-box">
-    <div id="belly-stall-coin"></div>
-    <div>Chargement en cours…</div>
-  </div>
-</div>
-
-<div id="belly-offline-sheet" class="belly-offline-sheet" role="dialog" aria-live="polite">
-  <div class="belly-offline-inner">
-    <div class="belly-offline-top">
-      <div class="belly-offline-brand">Belly</div>
-      <button type="button" class="belly-offline-close" id="belly-offline-x" aria-label="Fermer">✕</button>
-    </div>
-    <div class="belly-offline-txt">
-      Tu n'es pas connecté à internet. Connecte-toi à internet pour que l'application fonctionne.
-    </div>
-    <button type="button" class="belly-offline-retry" id="belly-offline-retry">Réessayer</button>
-  </div>
-</div>
-  
 function mapNewPlaceToBelly(r) {
   var lat = r.location ? (typeof r.location.lat === "function" ? r.location.lat() : r.location.lat) : null;
   var lng = r.location ? (typeof r.location.lng === "function" ? r.location.lng() : r.location.lng) : null;
