@@ -5033,9 +5033,8 @@ function loadProfile(u){
   S.fdb.collection("profiles").doc(u.uid).get().then(function(d){
     var p = d.exists ? d.data() : {};
     if(p.pseudo){ S.pseudo = p.pseudo; ls("lr_onb_" + u.uid, "1"); }
-    (p.leagues || []).forEach(function(c){ if(S.leagues.indexOf(c) < 0) S.leagues.push(c); });
-    if(p.leagueNames){ S.leagueNames = Object.assign({}, S.leagueNames || {}, p.leagueNames); }
-    if(p.leagueNotifs){ S.leagueNotifs = Object.assign({}, S.leagueNotifs || {}, p.leagueNotifs); }
+      S.leagues = Array.isArray(p.leagues) ? p.leagues.slice() : [];
+      S.leagueNames = p.leagueNames ? Object.assign({}, p.leagueNames) : {};    if(p.leagueNotifs){ S.leagueNotifs = Object.assign({}, S.leagueNotifs || {}, p.leagueNotifs); }
     if(!S.league && S.leagues.length) S.league = S.leagues[0];
     (p.blocked || []).forEach(function(b){ if(!isB(b.u)) S.blocked.push(b); });
     if(p.likes) S.likes = p.likes;
