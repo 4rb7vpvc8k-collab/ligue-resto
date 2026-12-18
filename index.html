@@ -3814,7 +3814,7 @@ function saveLeagueMembershipCloud(code, mode, customName){
   if(!S.fdb || !S.uid || !code) return Promise.resolve();
   var ref = S.fdb.collection("profiles").doc(S.uid);
   var payload = {};
-      if(mode === "leave"){
+  if(mode === "leave"){
     return ref.update({
       leagues: firebase.firestore.FieldValue.arrayRemove(code),
       ["leagueNames." + code]: firebase.firestore.FieldValue.delete()
@@ -3831,7 +3831,7 @@ function saveLeagueMembershipCloud(code, mode, customName){
       console.warn("Firestore leagues sync failed:", e);
     });
   }
-
+}
 function createLeague(){
   if(!bellyGuestAlert("Connectez-vous pour créer une ligue.")) return;
   var nameEl = document.getElementById("lgn");
