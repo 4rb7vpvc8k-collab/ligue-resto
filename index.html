@@ -4904,6 +4904,9 @@ function loginWithGoogle(){
     }
   }).catch(function(err){
     if (err && err.code === "auth/popup-closed-by-user") return;
+    if (err && (err.code === "auth/popup-blocked" || err.code === "auth/cancelled-popup-request")) {
+      return a.signInWithRedirect(provider);
+    }
     authErr(err);
   });
 }
