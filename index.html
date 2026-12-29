@@ -5548,6 +5548,7 @@ function lgMenu(code, skipAnim){
     '<h3 class="lgx-sheet-t">'+esc(leagueLabel(code))+(isLeaguePrivate(code)?' '+lockIconHTML():'')+'</h3>'+
     notifHtml+
     adminVisHtml+
+    '<button class="lgx-opt" onclick="closeSheet();openRenameLeague(\''+c+'\')">'+lgi("edit")+' Renommer la ligue</button>'+
     '<button class="lgx-opt" onclick="closeSheet();share(\''+c+'\')">'+lgi("share")+' Inviter des amis (Code : '+c+')</button>'+
     '<button class="lgx-opt" onclick="closeSheet();pickLeaguePhoto(\''+c+'\')">'+lgi("camera")+' '+(hasPhoto?'Changer la photo de la ligue':'Ajouter une photo à la ligue')+'</button>'+
     (hasPhoto?'<button class="lgx-opt" onclick="closeSheet();removeLeaguePhoto(\''+c+'\')">'+lgi("trash")+' Retirer la photo (fond jaune)</button>':'')+
@@ -5555,6 +5556,59 @@ function lgMenu(code, skipAnim){
     '<button class="back" onclick="closeSheet()">Fermer</button></div></div>';
 }
 
+function openRenameLeague(code){
+  var c = esc(code);
+  var cur = leagueLabel(code) || "";
+  document.getElementById("sheet").innerHTML =
+    '<div class="ov" onclick="closeSheet()">' +
+      '<div class="ovb lgx-sheet" onclick="event.stopPropagation()">' +
+        '<h3 class="lgx-sheet-t">Renommer la ligue</h3>' +
+        '<input id="lg-rename-in" class="lgx-in" maxlength="40" value="'+esc(cur)+'" placeholder="Nouveau nom de la ligue" onkeydown="if(event.key===\'Enter\')saveRenameLeague(\''+c+'\')">' +
+        '<div style="display:flex;gap:8px;margin-top:12px">' +
+          '<button class="back" style="flex:1;margin:0" onclick="closeSheet()">Annuler</button>' +
+          '<button class="lgx-cta" style="flex:1;margin:0" onclick="saveRenameLeague(\''+c+'\')">Enregistrer</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  setTimeout(function(){
+    var el = document.getElementById("lg-rename-in");
+    if(el){ el.focus(); el.select(); }
+  }, 50);
+}
+
+async function saveRenameLeague(code){
+  var el = document.getElementById("lg-rename-in");
+  var newName = (el ? el.value : "").trim();
+  if(!newName){
+    if(typeof bellyAlert === "function") bellyAlert("Le nom ne peut pas être vide.");
+    return;
+  }
+  var oldName = leagueLabel(code) || code;
+  if(newName === oldName){ closeSheet(); return; }
+
+  try {
+    if(!S.leagueNames) S.leagueNames = {};
+    S.leagueNames[code] = newName;
+    if(typeof save === "function") save();
+
+    if(typeof db !== "undefined" && db){
+      await db.collection("leagues").doc(code).update({ name: newName });
+      await db.collection("leagues").doc(code).collection("events").add({
+        type: "rename",
+        actorUid: S.uid,
+        actorPseudo: S.pseudo || S.name || "Un membre",
+        oldName: oldName,
+        newName: newName,
+        ts: Date.now()
+      });
+    }
+    closeSheet();
+    render();
+  } catch(e){
+    console.error("saveRenameLeague error", e);
+    if(typeof bellyAlert === "function") bellyAlert("Impossible de renommer la ligue pour le moment.");
+  }
+}
 function lgRvMenu(i){
   var x=S.rvl[i];if(!x)return;
   var own=x.uid===S.uid,h='<div class="ov" onclick="closeSheet()"><div class="ovb lgx-sheet" onclick="event.stopPropagation()">';
