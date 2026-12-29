@@ -5436,16 +5436,39 @@ function lgxSwitch(){
 }
 
 /* ---------- Feuilles ---------- */
+var S_lgSheetMode = "create";
+
+function switchLgSheetMode(mode){
+  S_lgSheetMode = (mode === "join") ? "join" : "create";
+  var createBox = document.getElementById("lgx-mode-create");
+  var joinBox = document.getElementById("lgx-mode-join");
+  var btnCreate = document.getElementById("lgx-tab-create");
+  var btnJoin = document.getElementById("lgx-tab-join");
+  if (createBox) createBox.style.display = (S_lgSheetMode === "create") ? "" : "none";
+  if (joinBox) joinBox.style.display = (S_lgSheetMode === "join") ? "" : "none";
+  if (btnCreate) btnCreate.className = "lgx-seg-btn" + (S_lgSheetMode === "create" ? " on" : "");
+  if (btnJoin) btnJoin.className = "lgx-seg-btn" + (S_lgSheetMode === "join" ? " on" : "");
+}
+
 function openLgSheet(){
-  document.getElementById("sheet").innerHTML='<div class="ov" onclick="closeSheet()"><div class="ovb lgx-sheet" id="lg-sheet" onclick="event.stopPropagation()">'+
-    '<h3 class="lgx-sheet-t">Nouvelle ligue</h3>'+
-    '<input id="lgn" placeholder="Nom de la ligue (ex. Team Burger)">'+
-    bellyLeagueVisPickerHTML()+
-    '<button class="lgx-cta" onclick="createLeague()">Créer la ligue</button>'+
-    '<div class="lgx-or">ou rejoins celle d’un ami</div>'+
-    '<input id="lg" placeholder="Code ou lien (ex. LG-A7K9-M2P4)" autocapitalize="characters">'+
-    '<button class="lgx-cta alt" onclick="join()">Rejoindre</button>'+
-  '</div></div>';
+  S_lgSheetMode = "create";
+  document.getElementById("sheet").innerHTML =
+    '<div class="ov" onclick="closeSheet()"><div class="ovb lgx-sheet" id="lg-sheet" onclick="event.stopPropagation()">' +
+      '<h3 class="lgx-sheet-t">Nouvelle ligue</h3>' +
+      '<div class="lgx-switch-seg" style="margin-bottom:14px">' +
+        '<button type="button" id="lgx-tab-create" class="lgx-seg-btn on" onclick="switchLgSheetMode(\'create\')">Créer</button>' +
+        '<button type="button" id="lgx-tab-join" class="lgx-seg-btn" onclick="switchLgSheetMode(\'join\')">Rejoindre</button>' +
+      '</div>' +
+      '<div id="lgx-mode-create">' +
+        '<input id="lgn" placeholder="Nom de la ligue (ex. Team Burger)">' +
+        bellyLeagueVisPickerHTML() +
+        '<button type="button" class="lgx-cta" onclick="createLeague()">Créer la ligue</button>' +
+      '</div>' +
+      '<div id="lgx-mode-join" style="display:none">' +
+        '<input id="lg" placeholder="Code ou lien (ex. LG-A7K9-M2P4)" autocapitalize="characters">' +
+        '<button type="button" class="lgx-cta alt" onclick="join()">Rejoindre</button>' +
+      '</div>' +
+    '</div></div>';
 }
 
 function lgMenu(code, skipAnim){
