@@ -4252,13 +4252,14 @@ function fetchUserLeaguesForProfile(uid, profData){
   var pNames = (profData && profData.leagueNames) || {};
   S.viewUserLeagues = codes.map(function(code){
     var m = getLeagueMeta(code);
+    var inCommon = S.leagues.indexOf(code) > -1;
     return {
       code: code,
       name: pNames[code] || m.name || leagueLabel(code),
       vis: m.vis || "public",
       memberCount: Array.isArray(m.members) && m.members.length ? m.members.length : 1,
       coverPhoto: m.coverPhoto || (S.leaguePhotos && S.leaguePhotos[code]) || "",
-      inCommon: S.leagues.indexOf(code) > -1
+      inCommon: inCommon
     };
   });
   render();
@@ -4266,7 +4267,8 @@ function fetchUserLeaguesForProfile(uid, profData){
   Promise.all(codes.map(function(code){
     return S.fdb.collection("leagues").doc(code).get().then(function(doc){
       var d = doc.exists ? (doc.data() || {}) : {};
-      if(doc.exists) setLeagueMeta(code, d);
+      var inCommon = S.leagues.indexOf(code) > -1;
+      if(doc.exists && (inCommon || d.vis === "public")) setLeagueMeta(code, d);
       var mems = Array.isArray(d.members) ? d.members : [];
       var mCount = mems.length || (d.memberProfiles ? Object.keys(d.memberProfiles).length : 1);
       return {
@@ -4275,7 +4277,7 @@ function fetchUserLeaguesForProfile(uid, profData){
         vis: d.vis || "public",
         memberCount: Math.max(1, mCount),
         coverPhoto: d.coverPhoto || "",
-        inCommon: S.leagues.indexOf(code) > -1
+        inCommon: inCommon
       };
     }).catch(function(){
       var m = getLeagueMeta(code);
@@ -6123,18 +6125,7 @@ function openProfileLeagueItem(code, isPriv, inCommon){
     render();
     return;
   }
-  if(isPriv){
-    bellyAlert("Cette ligue est privée. Demande son code ou un lien d’invitation pour la rejoindre.");
-    return;
-  }
-  bellyConfirm("Rejoindre la ligue publique « " + leagueLabel(code) + " » ?", function(){
-    syncUserInLeagueDoc(code);
-    S.viewUser = null;
-    S.viewProf = null;
-    S.viewPt = "prof";
-    S.viewSub = null;
-    pick(code);
-  }, {confirmText: "Rejoindre"});
+  bellyAlert("Cette ligue est accessible uniquement avec son code ou un lien d’invitation.");
 }
 
 function pfSub(c){
@@ -6149,6 +6140,7 @@ function pfSub(c){
       h += leaguesSorted.map(function(lg){
         var isPriv = lg.vis === "private";
         var inCom = !!lg.inCommon;
+        var canOpen = !!c.own || inCom;
         var lgPalette = ["#E5B83F","#7C3AED","#2563EB","#059669","#D97706","#DB2777","#0891B2","#4F46E5"];
         var lgCol = lgPalette[Math.abs(String(lg.code || lg.name || "").split("").reduce(function(acc, ch){ return ((acc << 5) - acc) + ch.charCodeAt(0); }, 0)) % lgPalette.length];
         var avStyle = lg.coverPhoto
@@ -6156,13 +6148,17 @@ function pfSub(c){
           : 'background:' + lgCol + ';color:#FFFFFF';
         var ini = lg.coverPhoto ? '' : esc((lg.name || lg.code || "?").charAt(0).toUpperCase());
         var mc = lg.memberCount || 1;
-        return '<div class="pf-lg-row" onclick="openProfileLeagueItem(\''+esc(lg.code)+'\','+(isPriv?'true':'false')+','+(inCom?'true':'false')+')">' +
+        var clickAttr = canOpen
+          ? ' onclick="openProfileLeagueItem(\''+esc(lg.code)+'\','+(isPriv?'true':'false')+','+(inCom?'true':'false')+')"'
+          : ' style="cursor:default"';
+        var arrowHtml = canOpen ? '<b style="opacity:.55">›</b>' : '';
+        return '<div class="pf-lg-row"'+clickAttr+'>' +
           '<div class="pf-lg-av" style="'+avStyle+'">'+ini+'</div>' +
           '<div class="pf-lg-meta">' +
             '<div class="pf-lg-nm"><span>'+esc(lg.name || lg.code)+'</span>'+(isPriv?' '+lockIconHTML():'')+(inCom && !c.own ? '<span class="pf-lg-badge">En commun</span>' : '')+'</div>' +
             '<div class="pf-lg-sub">'+mc+' '+(mc>1?'membres':'membre')+(isPriv?' · Privée':' · Publique')+'</div>' +
           '</div>' +
-          '<b style="opacity:.55">›</b>' +
+          arrowHtml +
         '</div>';
       }).join("");
     }
@@ -6320,14 +6316,14 @@ function userView(u){
         };
       }) : []);
   var c={own:false,isFriend:isM,targetUid:u.uid,mine:mine,mr:mr,top:top,
-    leaguesList:uLeagues,
+    leaguesList:uLeagues,readOnlyLeagues:true,
     likes:Array.isArray(prof.likes)?prof.likes:[],wish:Array.isArray(prof.wish)?prof.wish:[],friends:Array.isArray(prof.friends)?prof.friends:[],
     pt:S.viewPt||"prof",sub:S.viewSub||null,clearSub:"S.viewSub=null;render()"};
   c.setPt=function(t){return "S.viewPt='"+t+"';S.viewSub=null;render()"};
   c.setSub=function(t){return "S.viewSub='"+t+"';render()"};
   c.nfr=c.friends.length;
   if(canSeeFull && c.sub)return pfSub(c);
-  if(!canSeeFull && c.sub==="leagues")return pfSub(c);
+  if(!canSeeFull && c.sub==="leagues"){S.viewSub=null;}
   var follow=isF
     ?'<button class="pf-follow on" onclick="delFriend(\''+esc(u.uid)+'\')">'+(isM?'Ami ✓ · Ne plus suivre':'Suivi ✓ · Ne plus suivre')+'</button>'
     :'<button class="pf-follow" onclick="addFriend(\''+esc(u.uid)+'\',\''+esc(name)+'\')">'+(followsMe?'Suivre en retour':'Suivre')+'</button>';
@@ -6338,10 +6334,9 @@ function userView(u){
     '<div class="pf-empty" style="margin-top:16px"><b>'+lockIconHTML()+' Ce profil est privé</b><p>Ajoutez-vous mutuellement en amis pour voir son top 5, ses avis, ses likes et ses restaurants à tester.</p></div>'+
     '<div class="pf-card pf-links" style="margin-top:16px">'+
       '<div class="pf-lr" style="cursor:default"><span>Restaurants notés</span><b>'+mr.length+'</b></div>'+
-      '<div class="pf-lr" onclick="'+c.setSub("leagues")+'"><span>Ligues</span><b>'+uLeagues.length+' ›</b></div>'+
+      '<div class="pf-lr" style="cursor:default"><span>Ligues</span><b>'+uLeagues.length+'</b></div>'+
     '</div></div>';
 }
-
 /* ---------- Réglages ---------- */
 function pfSettings(){
   var acc=S.user&&!S.user.isAnonymous,dark=ls("lr_theme")==="dark";
