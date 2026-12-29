@@ -6116,6 +6116,8 @@ function sortedProfileLeagues(list){
 
 function openProfileLeagueItem(code, isPriv, inCommon){
   if(inCommon || S.leagues.indexOf(code) > -1){
+    S.leaguePreview = null;
+    S.leagueReadOnly = false;
     S.viewUser = null;
     S.viewProf = null;
     S.viewPt = "prof";
@@ -6125,9 +6127,22 @@ function openProfileLeagueItem(code, isPriv, inCommon){
     render();
     return;
   }
-  bellyAlert("Cette ligue est accessible uniquement avec son code ou un lien d’invitation.");
+  if(!isPriv){
+    S.leaguePreview = code;
+    S.leagueReadOnly = true;
+    S.league = code;
+    S.leagueOpen = true;
+    S.viewUser = null;
+    S.viewProf = null;
+    S.viewPt = "prof";
+    S.viewSub = null;
+    S.tab = "league";
+    if(typeof fetchLeaguePreviewData === "function") fetchLeaguePreviewData(code);
+    render();
+    return;
+  }
+  bellyAlert("Cette ligue est privée. Demande son code ou un lien d’invitation pour la rejoindre.");
 }
-
 function pfSub(c){
   var leaguesSorted = c.sub === "leagues" ? sortedProfileLeagues(c.leaguesList) : [];
   var title = c.sub==="likes"?"Likes":c.sub==="friends"?"Amis & suivis":c.sub==="leagues"?"Ligues":"Restos";
@@ -6140,7 +6155,7 @@ function pfSub(c){
       h += leaguesSorted.map(function(lg){
         var isPriv = lg.vis === "private";
         var inCom = !!lg.inCommon;
-        var canOpen = !!c.own || inCom;
+        var canOpen = !!c.own || inCom || !isPriv;
         var lgPalette = ["#E5B83F","#7C3AED","#2563EB","#059669","#D97706","#DB2777","#0891B2","#4F46E5"];
         var lgCol = lgPalette[Math.abs(String(lg.code || lg.name || "").split("").reduce(function(acc, ch){ return ((acc << 5) - acc) + ch.charCodeAt(0); }, 0)) % lgPalette.length];
         var avStyle = lg.coverPhoto
@@ -6151,7 +6166,7 @@ function pfSub(c){
         var clickAttr = canOpen
           ? ' onclick="openProfileLeagueItem(\''+esc(lg.code)+'\','+(isPriv?'true':'false')+','+(inCom?'true':'false')+')"'
           : ' style="cursor:default"';
-        var arrowHtml = canOpen ? '<b style="opacity:.55">›</b>' : '';
+        var arrowHtml = canOpen ? '<b style="opacity:.55">'+(inCom || c.own ? '›' : 'Aperçu ›')+'</b>' : '';
         return '<div class="pf-lg-row"'+clickAttr+'>' +
           '<div class="pf-lg-av" style="'+avStyle+'">'+ini+'</div>' +
           '<div class="pf-lg-meta">' +
