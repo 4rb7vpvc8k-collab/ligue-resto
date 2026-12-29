@@ -217,9 +217,33 @@ body.no-scroll{position:fixed;left:0;right:0;width:100%}
   color:#000 !important;
   box-shadow:0 2px 8px rgba(0,0,0,.08);
 }
-.lgx-switch{display:flex;gap:8px;margin:0 18px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.lgx-switch{
+  display:flex;
+  flex-wrap:nowrap;
+  gap:8px;
+  margin:0 18px 12px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:none;
+}
 .lgx-switch::-webkit-scrollbar{display:none}
-.lgx-pill{flex-shrink:0;white-space:nowrap;border:0;background:rgba(127,127,127,.15);color:inherit;font:inherit;font-size:14px;font-weight:700;padding:10px 14px;border-radius:999px}
+.lgx-pill{
+  flex:0 0 auto;
+  white-space:nowrap;
+  border:0;
+  background:rgba(127,127,127,.15);
+  color:inherit;
+  font:inherit;
+  font-size:14px;
+  font-weight:700;
+  padding:10px 14px;
+  border-radius:999px;
+}
+.lgx-pill.on{
+  background:#162436;
+  color:#fff;
+}
 .lgx-h2{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:24px 0 12px}
 
 .lgx-card{position:relative;border-radius:26px;min-height:178px;padding:18px;margin-bottom:14px;background:#192A3A;color:#F4F1E9;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;overflow:hidden;box-shadow:0 8px 22px rgba(0,0,0,.15);transition:transform .15s}.lgx-card:active{transform:scale(.98)}.lgx-card.has-photo{color:#fff}
