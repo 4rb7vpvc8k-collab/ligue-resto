@@ -5895,6 +5895,9 @@ function lgxFriends(){
 
 function league(){
   if(S.lgTab==="friends")return lgxFriends();
+  if(S.leagueReadOnly && S.league){
+    return lgxDetail();
+  }
   if(!S.leagues.length)return lgxList();
   if(!S.leagueOpen)return lgxList();
   if(S.leagues.indexOf(S.league)<0)S.league=S.leagues[0];
