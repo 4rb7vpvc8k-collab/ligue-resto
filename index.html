@@ -5582,7 +5582,6 @@ async function saveRenameLeague(code){
   var el = document.getElementById("lg-rename-in");
   var newName = (el ? el.value : "").trim();
   var rawCode = String(code || S.league || "").trim();
-  console.log("[RENAME] start", { rawCode: rawCode, newName: newName, hasDb: !!(typeof db !== "undefined" && db), uid: S.uid });
 
   if(!rawCode || !newName){
     if(typeof bellyAlert === "function") bellyAlert("Code ou nom de ligue manquant.");
@@ -5597,10 +5596,13 @@ async function saveRenameLeague(code){
     S.leagueNames[rawCode] = newName;
     if(typeof save === "function") save();
 
-    if(typeof db !== "undefined" && db){
-      var ref = db.collection("leagues").doc(rawCode);
+    var _db = (typeof db !== "undefined" && db)
+      ? db
+      : (typeof firebase !== "undefined" && firebase.firestore ? firebase.firestore() : null);
+
+    if(_db){
+      var ref = _db.collection("leagues").doc(rawCode);
       await ref.set({ name: newName }, { merge: true });
-      console.log("[RENAME] league doc updated:", rawCode);
 
       try {
         await ref.collection("events").add({
@@ -5611,12 +5613,11 @@ async function saveRenameLeague(code){
           newName: newName,
           ts: Date.now()
         });
-        console.log("[RENAME] event added");
       } catch(evErr){
         console.error("[RENAME] EVENT_WRITE_ERR:", evErr);
       }
     } else {
-      console.warn("[RENAME] db indisponible, sauvegarde locale uniquement");
+      console.error("[RENAME] Impossible de trouver Firestore (db et firebase.firestore absents).");
     }
 
     closeSheet();
