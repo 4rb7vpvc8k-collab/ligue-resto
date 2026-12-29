@@ -5585,30 +5585,37 @@ async function saveRenameLeague(code){
     if(typeof bellyAlert === "function") bellyAlert("Le nom ne peut pas être vide.");
     return;
   }
-  var oldName = leagueLabel(code) || code;
+  var rawCode = String(code || "").trim();
+  var oldName = (typeof leagueLabel === "function" ? leagueLabel(rawCode) : rawCode) || rawCode;
   if(newName === oldName){ closeSheet(); return; }
 
   try {
     if(!S.leagueNames) S.leagueNames = {};
-    S.leagueNames[code] = newName;
+    S.leagueNames[rawCode] = newName;
     if(typeof save === "function") save();
 
     if(typeof db !== "undefined" && db){
-      await db.collection("leagues").doc(code).update({ name: newName });
-      await db.collection("leagues").doc(code).collection("events").add({
-        type: "rename",
-        actorUid: S.uid,
-        actorPseudo: S.pseudo || S.name || "Un membre",
-        oldName: oldName,
-        newName: newName,
-        ts: Date.now()
-      });
+      var ref = db.collection("leagues").doc(rawCode);
+      await ref.set({ name: newName }, { merge: true });
+
+      try {
+        await ref.collection("events").add({
+          type: "rename",
+          actorUid: S.uid || null,
+          actorPseudo: S.pseudo || S.name || "Un membre",
+          oldName: oldName,
+          newName: newName,
+          ts: Date.now()
+        });
+      } catch(evErr){
+        console.error("EVENT_WRITE_ERR:", evErr);
+      }
     }
     closeSheet();
-    render();
+    if(typeof render === "function") render();
   } catch(e){
-    console.error("saveRenameLeague error", e);
-    if(typeof bellyAlert === "function") bellyAlert("Impossible de renommer la ligue pour le moment.");
+    console.error("LEAGUE_RENAME_ERR:", e);
+    if(typeof bellyAlert === "function") bellyAlert("Erreur Firebase : " + (e && e.code ? e.code + " - " : "") + (e && e.message ? e.message : e));
   }
 }
 function lgRvMenu(i){
