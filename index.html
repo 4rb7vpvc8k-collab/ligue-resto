@@ -6842,7 +6842,7 @@ function ntForm(){
   h+='<div class="nt-sec"><h4>Photo <small>optionnelle</small></h4>'+(f.photo
     ?'<div class="nt-ph"><img src="'+f.photo+'"><button onclick="removePhoto()">'+nti("x")+'</button></div>'
     :'<label class="nt-up"><input type="file" accept="image/*" onchange="handlePhoto(event)" style="display:none">'+nti("camera")+' Ajouter une photo</label>')+'</div>';
-    h+='<div class="nt-sec"><h4>Catégorie</h4><div class="nt-row">'+Object.keys(STYLE_CAT_MAP).map(function(k){
+  h+='<div class="nt-sec"><h4>Catégorie</h4><div class="nt-row">'+Object.keys(STYLE_CAT_MAP).map(function(k){
     return '<button class="nt-chip '+((f.cat||"trad_low")===k?"on":"")+'" onclick="ntCat(\''+k+'\')"><span class="dot-badge" style="background:'+STYLE_CAT_MAP[k].color+'"></span>'+esc(STYLE_CAT_MAP[k].label)+'</button>';
   }).join("")+'</div></div>';
 
@@ -6894,6 +6894,8 @@ function renderNoteSheet(){
   document.body.appendChild(m);
   updateNoteSheetBody();
 }
+</script>
+
 <div id="belly-stall-overlay" class="belly-stall-overlay" aria-hidden="true">
   <div class="belly-stall-box">
     <div id="belly-stall-coin"></div>
@@ -6913,6 +6915,8 @@ function renderNoteSheet(){
     <button type="button" class="belly-offline-retry" id="belly-offline-retry">Réessayer</button>
   </div>
 </div>
+
+<script>
 (function(){
   var stallTimer = null;
 
