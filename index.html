@@ -5504,6 +5504,7 @@ function openLgSheet(){
 
 function lgMenu(code, skipAnim){
   var c=esc(code);
+  var encCode=encodeURIComponent(code);
   var hasPhoto=!!(S.leaguePhotos&&S.leaguePhotos[code]);
   var nf=getLeagueNotif(code);
   var animClass = skipAnim ? "" : " from-left";
@@ -5548,7 +5549,7 @@ function lgMenu(code, skipAnim){
     '<h3 class="lgx-sheet-t">'+esc(leagueLabel(code))+(isLeaguePrivate(code)?' '+lockIconHTML():'')+'</h3>'+
     notifHtml+
     adminVisHtml+
-    '<button class="lgx-opt" onclick="closeSheet();openRenameLeague(\''+c+'\')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> Renommer la ligue</button>'+
+    '<button class="lgx-opt" onclick="openRenameLeague(decodeURIComponent(\''+encCode+'\'))"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> Renommer la ligue</button>'+
     '<button class="lgx-opt" onclick="closeSheet();share(\''+c+'\')">'+lgi("share")+' Inviter des amis (Code : '+c+')</button>'+
     '<button class="lgx-opt" onclick="closeSheet();pickLeaguePhoto(\''+c+'\')">'+lgi("camera")+' '+(hasPhoto?'Changer la photo de la ligue':'Ajouter une photo à la ligue')+'</button>'+
     (hasPhoto?'<button class="lgx-opt" onclick="closeSheet();removeLeaguePhoto(\''+c+'\')">'+lgi("trash")+' Retirer la photo (fond jaune)</button>':'')+
