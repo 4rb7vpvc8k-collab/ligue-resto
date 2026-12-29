@@ -3679,6 +3679,8 @@ promise.then(function(){
 function openLeagueCard(c){
   S.league = c;
   S.leagueOpen = true;
+  S.leagueReadOnly = false;
+  S.leaguePreview = null;
   S.lv = "feed";
   save();
   subL();
@@ -3687,6 +3689,8 @@ function openLeagueCard(c){
 
 function closeLeagueCard(){
   S.leagueOpen = false;
+  S.leagueReadOnly = false;
+  S.leaguePreview = null;
   render();
 }
 
@@ -5715,42 +5719,54 @@ function lgxMembersView(c){
 
 function lgxDetail(){
   var c=S.league||S.leagues[0];
+  var isRO=!!S.leagueReadOnly;
+  if(isRO && S.lv==="feed") S.lv="rank";
   var rev=lrev(c).slice().sort(function(a,b){return (b.ts||0)-(a.ts||0);});
   var mem=lgMembers(c);
   var photo=S.leaguePhotos&&S.leaguePhotos[c],ec=esc(c);
   var nf=getLeagueNotif(c);
   var body;
-  if(S.lv==="feed")body=rev.length?rev.map(lgxRv).join(""):'<div class="lgx-empty"><b>Aucun avis dans cette ligue</b><p>Sois le premier à publier une note ici.</p><button class="lgx-cta" onclick="openNoteSheet()">Noter un resto</button></div>';
+  if(!isRO && S.lv==="feed")body=rev.length?rev.map(lgxRv).join(""):'<div class="lgx-empty"><b>Aucun avis dans cette ligue</b><p>Sois le premier à publier une note ici.</p><button class="lgx-cta" onclick="openNoteSheet()">Noter un resto</button></div>';
+  else if(S.lv==="reviews")body=rev.length?rev.map(lgxRv).join(""):'<div class="lgx-empty"><b>Aucun avis dans cette ligue</b>'+(isRO?'':'<p>Sois le premier à publier une note ici.</p><button class="lgx-cta" onclick="openNoteSheet()">Noter un resto</button>')+'</div>';
   else if(S.lv==="rank")body=lgxRankMonthly(c,rev);
   else if(S.lv==="search")body=lgxSearchLeague(rev);
   else body=lgxMembersView(c);
 
+  var barRight=isRO
+    ?'<span class="lgx-ro-tag" style="font-size:12px;opacity:.75;padding:4px 8px">Aperçu</span>'
+    :'<button class="lgx-ic" onclick="lgMenu(\''+ec+'\')" title="Notifications">'+lgi("bell")+(nf.enabled?'<span class="bell-dot" style="width:9px;height:9px;min-width:9px;padding:0;background:#34C759"></span>':'')+'</button>'+
+      '<button class="lgx-ic" onclick="share(\''+ec+'\')" title="Inviter">'+lgi("share")+'</button>'+
+      '<button class="lgx-ic" onclick="lgMenu(\''+ec+'\')" title="Options">'+lgi("more")+'</button>';
+
+  var heroBotRight=isRO
+    ?''
+    :'<div class="lgx-hero-bot-r">'+
+        '<button class="lgx-code-chip" title="Copier le code" onclick="event.stopPropagation();lgCopy(this,\''+ec+'\')">'+lgi("copy")+'<span>'+ec+'</span></button>'+
+        '<button class="lgx-photo-btn" onclick="event.stopPropagation();pickLeaguePhoto(\''+ec+'\')">'+lgi("camera")+'<span>'+(photo?'Photo':'Ajouter photo')+'</span></button>'+
+      '</div>';
+
+  var tabs=isRO
+    ?[["rank","Classement"],["reviews","Avis"],["search","Rechercher"],["members","Membres"]]
+    :[["feed","Fil"],["rank","Classement"],["search","Rechercher"],["members","Membres"]];
+
   return status()+'<div class="lgx">'+
     '<div class="lgx-bar">'+
       '<button class="lgx-ic" onclick="closeLeagueCard()" title="Retour">'+lgi("back")+'</button>'+
-      '<div class="lgx-bar-r">'+
-        '<button class="lgx-ic" onclick="lgMenu(\''+ec+'\')" title="Notifications">'+lgi("bell")+(nf.enabled?'<span class="bell-dot" style="width:9px;height:9px;min-width:9px;padding:0;background:#34C759"></span>':'')+'</button>'+
-        '<button class="lgx-ic" onclick="share(\''+ec+'\')" title="Inviter">'+lgi("share")+'</button>'+
-        '<button class="lgx-ic" onclick="lgMenu(\''+ec+'\')" title="Options">'+lgi("more")+'</button>'+
-      '</div>'+
+      '<div class="lgx-bar-r">'+barRight+'</div>'+
     '</div>'+
     '<div class="lgx-hero '+(photo?'has-photo':'')+'" style="'+lgBg(photo)+'">'+
       '<div class="lgx-hero-top">'+lgStack(mem,5)+'</div>'+
       '<h1>'+esc(leagueLabel(c))+'</h1>'+
       '<div class="lgx-hero-bot">'+
         '<div class="lgx-stats"><div><b>'+mem.length+'</b><span>'+(mem.length>1?'membres':'membre')+'</span></div><div><b>'+rev.length+'</b><span>avis</span></div></div>'+
-        '<div class="lgx-hero-bot-r">'+
-          '<button class="lgx-code-chip" title="Copier le code" onclick="event.stopPropagation();lgCopy(this,\''+ec+'\')">'+lgi("copy")+'<span>'+ec+'</span></button>'+
-          '<button class="lgx-photo-btn" onclick="event.stopPropagation();pickLeaguePhoto(\''+ec+'\')">'+lgi("camera")+'<span>'+(photo?'Photo':'Ajouter photo')+'</span></button>'+
-        '</div>'+
+        heroBotRight+
       '</div>'+
     '</div>'+
-    '<div class="lgx-switch">'+[["feed","Fil"],["rank","Classement"],["search","Rechercher"],["members","Membres"]].map(function(t){
+    '<div class="lgx-switch">'+tabs.map(function(t){
       return '<button class="lgx-pill '+(S.lv===t[0]?"on":"")+'" onclick="S.lv=\''+t[0]+'\';render()">'+t[1]+'</button>';
     }).join("")+'</div>'+
     body+'</div>';
 }
-
 /* ---------- Vue 3 : Amis (Fil / Classement / Top avis + Amis / Que je suis / Qui me suit) ---------- */
 function lgxFriendRow(uid, pseudo, col){
   var f = hasFriend(uid);
